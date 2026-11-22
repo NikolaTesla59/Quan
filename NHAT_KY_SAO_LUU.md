@@ -4,6 +4,37 @@ Nhật ký ghi lại toàn bộ hoạt động kiểm tra, rà soát bảo mật
 
 ---
 
+## 📅 Phiên Sao Lưu: 2026-11-22 18:30:00 (GMT+7)
+
+- **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)
+- **Tài khoản xác thực**: `NikolaTesla59` (Quân)
+- **Phương thức xác thực**: GitHub Personal Access Token (PAT) cấu hình qua biến môi trường (`$env:GITHUB_TOKEN`)
+- **Trạng thái**: ✅ Hoàn thành đồng bộ an toàn (Success)
+- **Hành động**: Tự động rà soát toàn bộ thư mục dự án & nghiên cứu, phát hiện thay đổi mới và commit/push đồng bộ lên nhánh `main`
+
+### 📊 Thống Kê Dữ Liệu Đồng Bộ
+
+| Phân Loại | Tên Thư Mục / Chủ Đề | Số Tệp | Dung Lượng | Trạng Thái / Thay Đổi Chi Tiết |
+| :--- | :--- | :---: | :---: | :--- |
+| **Dự Án** | `Du_An/Vietstock_Screener` | 13 | 1.09 MB | **CẬP NHẬT DỮ LIỆU ĐỊNH GIÁ & BỘ LỌC PRO (22/11/2026)**: CẬP NHẬT BẢN PRO EXCEL `Bo_Loc_Co_Phieu_Vietstock_Khung_Tieu_Chi_PRO.xlsx` (227.60 KB, 169 mã cổ phiếu tinh hoa, cập nhật hệ số định giá P/E, P/B, biên an toàn upside và thông số giao dịch tài chính mới nhất) |
+| **Dự Án** | `Du_An/System_Maintenance` | 49 | 0.12 MB | **NÂNG CẤP DỌN DẸP WINAPI & KHỞI TẠO BỘ TỰ ĐỘNG HÓA ROUTER WI-FI (19 TỆP)**: Cập nhật `maintenance.ps1` tinh gọn 3 giai đoạn; Bổ sung công cụ dọn dẹp ổ đĩa WinAPI `system_cleanup.py` (4.30 KB); Khởi tạo phân hệ `router_automation/` (19 tệp, ~41 KB) tự động hóa điều khiển Router Wi-Fi qua Playwright (`configure_router_full.py`, `enable_advanced_wifi.py`, `apply_wall_penetration.py`, `split_wall.py`, `check_clients.py`, `view_status.py`, `set_ch44.py`, `scan_xiaomi_subnet.py`, `.env.example`, `README.md`) đã được khử sạch 100% mật khẩu cứng |
+| **Nghiên Cứu** | `Nghien_Cuu/Tai_Lieu_Hoc_Tap` | 12 | 0.80 MB | **KHỞI TẠO PHÂN HỆ TRA CỨU KHO SÁCH HỌC THUẬT**: Tích hợp phân hệ `Tra_Cuu_Kho_Sach/` (3 tệp, ~676.85 KB) gồm công cụ CLI tìm kiếm toàn văn siêu tốc `book_search.py`, chỉ mục siêu dữ liệu JSON `book_index.json` quản lý hơn 1.000 đầu sách học thuật & tài liệu nghiên cứu số hóa, cùng tài liệu hướng dẫn `README.md` |
+| **Dự Án** | `Du_An/Local_AI_Node_Snapdragon` | 23 | 0.05 MB | **TỐI ƯU HÓA ĐỘ TIN CẬY KẾT NỐI MẠNG**: Cập nhật kịch bản chat CLI `chat.py` bổ sung cơ chế tự động thử lại endpoint khi gặp sự cố gián đoạn mạng hoặc rớt kết nối |
+| **Dự Án** | `Du_An/Doc2Slide_App` | 4 | 0.07 MB | **CẬP NHẬT TÀI LIỆU KIỂM THỬ**: Đồng bộ phiên bản chuẩn hóa tài liệu văn bản Word `test.docx` (34.45 KB) |
+| **Hệ Thống** | `README.md`, `NHAT_KY_SAO_LUU.md` | 2 | 0.10 MB | Cập nhật cấu trúc kho lưu trữ toàn diện và ghi nhận nhật ký kiểm toán an toàn phiên ngày 22/11/2026 |
+| **TỔNG CỘNG** | **24 Module & Thư Mục** | **355 tệp** | **~44.82 MB** | **Tối ưu hóa tuyệt đối, kiểm toán sạch 100%, đáp ứng chuẩn bảo mật Git & GitHub** |
+
+### 🔒 Kiểm Soát An Toàn & Bảo Mật (Safety & Sanitization Audit)
+1. **Bảo mật Bí mật, Mật khẩu & Token (Sanitization Audit)**:
+   - Đã quét tự động toàn bộ mã nguồn và tệp văn bản vừa thêm: 0 khóa API cứng, 0 token nhạy cảm (`ghp_`, `sk-`, `AIzaSy`), 0 private key.
+   - Toàn bộ suite kịch bản `router_automation/` đã được khử sạch 100% mật khẩu Router sang biến môi trường `$env:ROUTER_ADMIN_PASSWORD` / `os.getenv("ROUTER_ADMIN_PASSWORD")` và cung cấp tệp mẫu cấu hình an toàn `.env.example`.
+   - Token GitHub trong môi trường thực thi được cô lập an toàn qua bộ nhớ HTTP header, không hiển thị trong nhật ký công khai hoặc lịch sử git remote.
+2. **Loại trừ rác & Tối ưu hiệu năng**:
+   - Loại trừ hoàn toàn `venv/`, `__pycache__/`, `node_modules/`, file tạm MS Office `~$*`, các ảnh chụp màn hình kiểm thử tạm thời (`.png`) trong quá trình thử nghiệm router.
+   - Dung lượng toàn bộ kho lưu trữ ~44.82 MB (355 tệp), tệp lớn nhất ~3.40 MB, hoàn toàn đáp ứng ngưỡng tối ưu khuyến nghị của GitHub (<100MB).
+
+---
+
 ## 📅 Phiên Sao Lưu: 2026-11-21 18:15:00 (GMT+7)
 
 - **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)

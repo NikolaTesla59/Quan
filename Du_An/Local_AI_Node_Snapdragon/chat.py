@@ -105,6 +105,7 @@ def chat():
             break
         except Exception as e:
             print(f"\n[!] Loi ket noi: {e}")
+            # Thu tim lai endpoint neu bi rot mang
             mode_name, base_url = find_working_endpoint()
             if base_url:
                 url = f"{base_url}/v1/chat/completions"

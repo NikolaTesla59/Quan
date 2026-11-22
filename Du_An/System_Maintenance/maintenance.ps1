@@ -1,83 +1,92 @@
-# Windows Maintenance & Diagnostics Script
 $ErrorActionPreference = 'SilentlyContinue'
 
-Write-Output "=========================================="
-Write-Output "   WINDOWS SYSTEM MAINTENANCE REPORT"
-Write-Output "=========================================="
+function Get-FolderSize($path) {
+    if (Test-Path $path) {
+        $size = (Get-ChildItem -Path $path -Recurse -Force -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+        if ($size) { return [math]::Round($size / 1MB, 2) }
+    }
+    return 0
+}
 
-# 1. Pre-cleanup Disk C
-Write-Output "`n[1/5] KIEM TRA DUNG LUONG O C: TRUOC DON DEP"
-$diskBefore = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
-$totalGB = [math]::Round($diskBefore.Size / 1GB, 2)
-$freeGBBefore = [math]::Round($diskBefore.FreeSpace / 1GB, 2)
-$pctFreeBefore = [math]::Round(($diskBefore.FreeSpace / $diskBefore.Size) * 100, 2)
-Write-Output "Tong dung luong: $totalGB GB"
-Write-Output "Trong truoc do:  $freeGBBefore GB ($pctFreeBefore%)"
-
-# 2. Temp measurement & cleanup
-Write-Output "`n[2/5] XOA FILE RAC TRONG TEMP DIRECTORIES"
+Write-Output '=== 1. DIAGNOSTICS & PRE-CLEANUP ==='
 $userTemp = $env:TEMP
-$winTemp = "C:\Windows\Temp"
+$winTemp = 'C:\Windows\Temp'
 
-$userFiles = Get-ChildItem -Path $userTemp -Recurse -Force -File -ErrorAction SilentlyContinue
-$userSizeMB = [math]::Round(($userFiles | Measure-Object -Property Length -Sum).Sum / 1MB, 2)
-$userCount = $userFiles.Count
+$userTempBefore = Get-FolderSize $userTemp
+$winTempBefore = Get-FolderSize $winTemp
 
-$winFiles = Get-ChildItem -Path $winTemp -Recurse -Force -File -ErrorAction SilentlyContinue
-$winSizeMB = [math]::Round(($winFiles | Measure-Object -Property Length -Sum).Sum / 1MB, 2)
-$winCount = $winFiles.Count
+Write-Output "User Temp ($userTemp) before: $userTempBefore MB"
+Write-Output "Windows Temp ($winTemp) before: $winTempBefore MB"
 
-Write-Output "User Temp ($userTemp): $userSizeMB MB ($userCount files)"
-Write-Output "Windows Temp ($winTemp): $winSizeMB MB ($winCount files)"
-
-# Execute cleanup
+Write-Output '=== 2. EXECUTING CLEANUP ==='
+# Clean User Temp
 Remove-Item -Path "$userTemp\*" -Recurse -Force -ErrorAction SilentlyContinue
+$userTempAfter = Get-FolderSize $userTemp
+
+# Clean Windows Temp
 Remove-Item -Path "$winTemp\*" -Recurse -Force -ErrorAction SilentlyContinue
+$winTempAfter = Get-FolderSize $winTemp
 
-# Check remaining (locked files)
-$remUserFiles = Get-ChildItem -Path $userTemp -Recurse -Force -File -ErrorAction SilentlyContinue
-$remUserSizeMB = [math]::Round(($remUserFiles | Measure-Object -Property Length -Sum).Sum / 1MB, 2)
-$remWinFiles = Get-ChildItem -Path $winTemp -Recurse -Force -File -ErrorAction SilentlyContinue
-$remWinSizeMB = [math]::Round(($remWinFiles | Measure-Object -Property Length -Sum).Sum / 1MB, 2)
+$userFreed = [math]::Round([math]::Max(0, $userTempBefore - $userTempAfter), 2)
+$winFreed = [math]::Round([math]::Max(0, $winTempBefore - $winTempAfter), 2)
+$totalFreed = [math]::Round($userFreed + $winFreed, 2)
 
-$cleanedUserMB = [math]::Max(0, [math]::Round($userSizeMB - $remUserSizeMB, 2))
-$cleanedWinMB = [math]::Max(0, [math]::Round($winSizeMB - $remWinSizeMB, 2))
-$totalCleanedMB = [math]::Round($cleanedUserMB + $cleanedWinMB, 2)
+Write-Output "User Temp freed: $userFreed MB (Remaining locked/in-use: $userTempAfter MB)"
+Write-Output "Windows Temp freed: $winFreed MB (Remaining locked/in-use: $winTempAfter MB)"
+Write-Output "Total Space Freed: $totalFreed MB"
 
-Write-Output "Ket qua don dep:"
-Write-Output " - Da don tai User Temp: $cleanedUserMB MB (con lai $remUserSizeMB MB dang bi khoa boi cac tien trinh dang chay)"
-Write-Output " - Da don tai Windows Temp: $cleanedWinMB MB (con lai $remWinSizeMB MB dang bi khoa)"
-Write-Output " -> Tong dung luong rac da giai phong: $totalCleanedMB MB"
+Write-Output '=== 3. FLUSH DNS ==='
+$dnsResult = ipconfig /flushdns
+$dnsResult | Out-String | Write-Output
 
-# 3. DNS Cache Flush
-Write-Output "`n[3/5] XOA CACHE DNS (ipconfig /flushdns)"
-$dnsOutput = ipconfig /flushdns
-$dnsOutput | ForEach-Object { Write-Output "  $_" }
+Write-Output '=== 4. DISK C STATUS ==='
+$diskC = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+$totalGB = [math]::Round($diskC.Size / 1GB, 2)
+$freeGB = [math]::Round($diskC.FreeSpace / 1GB, 2)
+$usedGB = [math]::Round($totalGB - $freeGB, 2)
+$pctFree = [math]::Round(($freeGB / $totalGB) * 100, 2)
+Write-Output "Drive C: Total=$totalGB GB | Used=$usedGB GB | Free=$freeGB GB ($pctFree % Free)"
 
-# 4. Post-cleanup Disk C
-Write-Output "`n[4/5] KIEM TRA DUNG LUONG O C: SAU DON DEP"
-$diskAfter = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
-$freeGBAfter = [math]::Round($diskAfter.FreeSpace / 1GB, 2)
-$pctFreeAfter = [math]::Round(($diskAfter.FreeSpace / $diskAfter.Size) * 100, 2)
-$diffGB = [math]::Round($freeGBAfter - $freeGBBefore, 3)
-Write-Output "Trong hien tai: $freeGBAfter GB / $totalGB GB ($pctFreeAfter% trong)"
-Write-Output "Chenh lech trong them: $diffGB GB"
-
-# 5. Process & System Health
-Write-Output "`n[5/5] RANG BUOC TAI NGUYEN & TIEN TRINH HE THONG"
+Write-Output '=== 5. SYSTEM RAM & CPU STATUS ==='
 $os = Get-CimInstance Win32_OperatingSystem
-$totalRamGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
-$freeRamGB = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
-$usedRamGB = [math]::Round($totalRamGB - $freeRamGB, 2)
-$ramPct = [math]::Round(($usedRamGB / $totalRamGB) * 100, 2)
-Write-Output "RAM: $usedRamGB GB / $totalRamGB GB ($ramPct% su dung) | Con trong: $freeRamGB GB"
+$totalRAM = [math]::Round($os.TotalVisibleMemorySize / 1MB, 2)
+$freeRAM = [math]::Round($os.FreePhysicalMemory / 1MB, 2)
+$usedRAM = [math]::Round($totalRAM - $freeRAM, 2)
+$pctRAM = [math]::Round(($usedRAM / $totalRAM) * 100, 2)
+Write-Output "RAM: Total=$totalRAM GB | Used=$usedRAM GB | Free=$freeRAM GB ($pctRAM % Used)"
 
-Write-Output "`n--- TOP 10 TIEN TRINH CHIEM DUNG RAM NHIEU NHAT ---"
-Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 10 Id, ProcessName, @{Name='RAM_MB';Expression={[math]::Round($_.WorkingSet64 / 1MB, 2)}}, @{Name='CPU_Sec';Expression={[math]::Round($_.CPU, 2)}} | Format-Table -AutoSize | Out-String | Write-Output
+$cpu = Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average
+Write-Output "CPU Average Load: $($cpu.Average)%"
 
-Write-Output "--- TOP 10 TIEN TRINH CHIEM CPU TIME CAO NHAT ---"
-Get-Process | Where-Object { $_.CPU -gt 0 } | Sort-Object CPU -Descending | Select-Object -First 10 Id, ProcessName, @{Name='CPU_Sec';Expression={[math]::Round($_.CPU, 2)}}, @{Name='RAM_MB';Expression={[math]::Round($_.WorkingSet64 / 1MB, 2)}} | Format-Table -AutoSize | Out-String | Write-Output
+Write-Output '=== 6. TOP 10 PROCESSES BY RAM (MB) ==='
+Get-Process | Group-Object -Property ProcessName | ForEach-Object {
+    $procName = $_.Name
+    $memMB = [math]::Round(($_.Group | Measure-Object -Property WorkingSet64 -Sum).Sum / 1MB, 2)
+    $cpuTotal = [math]::Round(($_.Group | Measure-Object -Property CPU -Sum).Sum, 2)
+    $count = $_.Count
+    [PSCustomObject]@{
+        ProcessName = $procName
+        Instances = $count
+        TotalMemoryMB = $memMB
+        TotalCPUSec = $cpuTotal
+    }
+} | Sort-Object TotalMemoryMB -Descending | Select-Object -First 10 | Format-Table -AutoSize | Out-String | Write-Output
 
-Write-Output "=========================================="
-Write-Output "           HOAN TAT BAO TRI"
-Write-Output "=========================================="
+Write-Output '=== 7. TOP 10 PROCESSES BY CPU SECONDS ==='
+Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 Id, ProcessName, @{Name='CPU(s)';Expression={[math]::Round($_.CPU,2)}}, @{Name='Memory(MB)';Expression={[math]::Round($_.WorkingSet64/1MB,2)}}, Path | Format-Table -AutoSize | Out-String | Write-Output
+
+Write-Output '=== 8. SUSPICIOUS / UNUSUAL PROCESS SCAN ==='
+# Check processes running from Temp, AppData\Local\Temp
+$suspicious = Get-Process | Where-Object {
+    $_.Path -and (
+        $_.Path -like "*\Temp\*" -or
+        $_.Path -like "*\AppData\Local\Temp\*"
+    )
+} | Select-Object Id, ProcessName, Path, CPU, @{Name='Memory(MB)';Expression={[math]::Round($_.WorkingSet64/1MB,2)}}
+
+if ($suspicious) {
+    Write-Output "WARNING: Processes running from Temp locations:"
+    $suspicious | Format-Table -AutoSize | Out-String | Write-Output
+} else {
+    Write-Output "Scan Clean: Khong phat hien tien trinh nao dang chay tu thu muc Temp/AppData Temp."
+}
