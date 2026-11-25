@@ -4,6 +4,36 @@ Nhật ký ghi lại toàn bộ hoạt động kiểm tra, rà soát bảo mật
 
 ---
 
+## 📅 Phiên Sao Lưu: 2026-11-25 18:04:00 (GMT+7)
+
+- **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)
+- **Tài khoản xác thực**: `NikolaTesla59` (Quân)
+- **Phương thức xác thực**: GitHub Personal Access Token (PAT) cấu hình qua biến môi trường (`$env:GITHUB_TOKEN`)
+- **Trạng thái**: ✅ Hoàn thành đồng bộ an toàn (Success)
+- **Hành động**: Tự động rà soát toàn bộ thư mục dự án & nghiên cứu từ sau phiên 22/11/2026, kiểm toán bảo mật không phát hiện bí mật nhạy cảm, commit và đồng bộ an toàn lên nhánh `main`
+
+### 📊 Thống Kê Dữ Liệu Đồng Bộ
+
+| Phân Loại | Tên Thư Mục / Chủ Đề | Số Tệp | Dung Lượng | Trạng Thái / Thay Đổi Chi Tiết |
+| :--- | :--- | :---: | :---: | :--- |
+| **Dự Án (MỚI)** | `Du_An/Agent_Flow` | 10 | 0.11 MB | **KHỞI TẠO HỆ THỐNG ĐIỀU PHỐI ĐA TÁC TỬ DAG**: Đồng bộ mã nguồn nền tảng FastAPI + WebSocket + HTML5 Canvas thời gian thực (`start_agent_flow.py` đã chuẩn hóa đường dẫn tương đối, `start_agent_flow.bat`, `backend/server.py`, `backend/dag_engine.py`, `backend/event_watcher.py`, `backend/models.py`, `frontend/index.html`), tài liệu đầu ra nghiên cứu mẫu (`workspace/literature_matrix.md`, `workspace/section_draft.md`) và `README.md` |
+| **Dự Án** | `Du_An/Vietstock_Screener` | 13 | 1.09 MB | **CẬP NHẬT DỮ LIỆU ĐỊNH GIÁ & BỘ LỌC PRO (25/11/2026)**: Đồng bộ phiên bản mới `Bo_Loc_Co_Phieu_Vietstock_Khung_Tieu_Chi_PRO.xlsx` (228.09 KB, 626 mã đánh giá toàn thị trường & bảng cổ phiếu chọn lọc tinh hoa cập nhật lúc 18:00 ngày 25/11/2026) |
+| **Dự Án** | `Du_An/System_Maintenance` | 69 | 0.16 MB | **BỔ SUNG PHÂN HỆ KIỂM TOÁN & DỌN DẸP HỆ THỐNG (`windows_cleanup_audit/`, 20 tệp)**: Bổ sung bộ công cụ chẩn đoán Windows (`diag_win.ps1`, `optimize_win.ps1`), kiểm toán & gỡ bỏ ứng dụng/dev tools dư thừa (`audit_installed_apps.ps1`, `audit_dev_tools.ps1`, `cleanup_approved_apps.ps1`, `uninstall_onedrive.ps1`, `uninstall_viber.ps1`, `uninstall_group2_tools.ps1`, `finish_dbeaver_ssms.py`), khôi phục giao diện sáng & hình nền (`restore_wallpaper.ps1`, `restore_light_mode.py`, `uninstall_all_theme.ps1`, `cdp_full_cleanup.js`), dọn dẹp dữ liệu hội thoại mồ côi (`audit_orphaned_data.py`, `cleanup_orphans_full.py`, `cleanup_orphans_phase2.py`, `list_convos.py`, `cleanup_convos.py`, `cleanup_batch2.py`) cùng `README.md` |
+| **Nghiên Cứu** | `Nghien_Cuu/*` (11 phân hệ) | 227 | 42.71 MB | **KHÔNG CÓ THAY ĐỔI MỚI**: Toàn bộ 11 thư mục nghiên cứu giữ nguyên trạng thái đã kiểm toán từ phiên 22/11/2026; các bản thảo nghiên cứu mới phát sinh từ `Agent_Flow` (`literature_matrix.md`, `section_draft.md`) được lưu đồng bộ trong `Du_An/Agent_Flow/workspace/` |
+| **Hệ Thống** | `README.md`, `NHAT_KY_SAO_LUU.md`, `.gitignore` | 3 | 0.09 MB | Cập nhật cấu trúc dự án trong `README.md` và ghi nhận nhật ký kiểm toán an toàn phiên ngày 25/11/2026 |
+| **TỔNG CỘNG** | **23 Module & Thư Mục** | **386 tệp** | **~45.00 MB** | **Kiểm toán sạch 100%, 0 bí mật lộ lọt, đáp ứng chuẩn bảo mật Git & GitHub** |
+
+### 🔒 Kiểm Soát An Toàn & Bảo Mật (Safety & Sanitization Audit)
+1. **Bảo mật Bí mật, Mật khẩu & Token (Sanitization Audit)**:
+   - Đã quét tự động toàn bộ 386 tệp trong kho lưu trữ: 0 khóa API cứng, 0 token nhạy cảm (`ghp_`, `github_pat_`, `sk-`, `AIzaSy`), 0 private key.
+   - Các tập lệnh quản trị hội thoại cục bộ trong `windows_cleanup_audit/` chỉ đọc biến môi trường runtime (`ANTIGRAVITY_CSRF_TOKEN`, `ANTIGRAVITY_LS_ADDRESS`), không lưu cứng thông tin xác thực.
+   - Token GitHub khi đẩy dữ liệu được truyền an toàn qua Header HTTP tạm thời của tiến trình `git`, không lưu trữ vào `.git/config` hay hiển thị trong nhật ký.
+2. **Loại trừ rác & Tối ưu hiệu năng**:
+   - Loại trừ hoàn toàn `venv/`, `__pycache__/`, `node_modules/`, file tạm MS Office `~$*`, các tệp đánh dấu trạng thái tạm thời (`*.done`, `*_output.txt`) và script gỡ lỗi tạm thời.
+   - Dung lượng toàn bộ kho lưu trữ ~45.00 MB (386 tệp), tệp lớn nhất ~3.40 MB (`Kinh_te_hoc_he_thong_HOAN_CHINH_FINAL.pdf`), hoàn toàn đáp ứng ngưỡng khuyến nghị của GitHub (<100MB).
+
+---
+
 ## 📅 Phiên Sao Lưu: 2026-11-22 18:30:00 (GMT+7)
 
 - **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)

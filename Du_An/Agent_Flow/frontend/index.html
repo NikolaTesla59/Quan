@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Flow — Visual Multi-Agent Orchestrator</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            canvas: '#070a13',
+            panel: '#0d121f',
+            panelBorder: '#1e293b',
+            accentCyan: '#06b6d4',
+            accentBlue: '#3b82f6',
+            accentAmber: '#f59e0b',
+            accentEmerald: '#10b981',
+            accentIndigo: '#6366f1',
+            accentPink: '#ec4899',
+          },
+          backgroundImage: {
+            'grid-dots': 'radial-gradient(circle, #1e293b 1px, transparent 1px)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Dot Matrix Canvas Background */
+    .bg-grid-dots {
+      background-size: 24px 24px;
+    }
+
+    /* Edge Animation Keyframes */
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -40;
+      }
+    }
+    .edge-animated {
+      stroke-dasharray: 6, 6;
+      animation: dash 1.5s linear infinite;
+    }
+
+    /* Pulse Glow */
+    @keyframes pulseGlow {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.4)); }
+      50% { filter: drop-shadow(0 0 16px rgba(34, 211, 238, 0.8)); }
+    }
+    .pulse-glow {
+      animation: pulseGlow 2s infinite ease-in-out;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-slate-100 flex flex-col h-screen overflow-hidden select-none font-sans antialiased">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="h-14 border-b border-panelBorder/80 bg-panel/90 backdrop-blur-md px-4 flex items-center justify-between shrink-0 z-30">
+    <!-- Left: App Brand & Pipeline Selector -->
+    <div class="flex items-center space-x-3">
+      <div class="flex items-center space-x-2">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <i data-lucide="network" class="w-4 h-4 text-white"></i>
+        </div>
+        <span class="font-extrabold tracking-tight text-white text-base">Agent Flow</span>
+      </div>
+
+      <div class="h-4 w-[1px] bg-panelBorder"></div>
+
+      <!-- Pipeline Dropdown Selector -->
+      <div class="relative">
+        <button id="pipelineSelectBtn" class="flex items-center space-x-2 bg-slate-900/80 hover:bg-slate-800 border border-panelBorder hover:border-slate-700 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 transition">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span id="currentPipelineName">AI Research Pipeline</span>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+        </button>
+      </div>
+
+      <span class="text-[10px] text-slate-500 font-mono tracking-wider ml-2 hidden lg:inline">ZERO-POLLING EVENT ENGINE</span>
+    </div>
+
+    <!-- Middle: Action Control Bar -->
+    <div class="flex items-center space-x-2">
+      <!-- Run Pipeline Button -->
+      <button id="runBtn" onclick="toggleRunPipeline()" class="flex items-center space-x-1.5 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-semibold px-3 py-1.5 rounded-lg text-xs shadow-lg shadow-cyan-500/20 transition active:scale-95">
+        <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
+        <span id="runBtnText">Run Flow</span>
+      </button>
+
+      <!-- Gemini All Preset Button (ĐỒNG BỘ TOÀN BỘ SANG GEMINI) -->
+      <button id="geminiAllBtn" onclick="triggerGeminiAll()" class="flex items-center space-x-1.5 bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-400 hover:from-blue-500 hover:to-teal-300 text-slate-950 font-bold px-3 py-1.5 rounded-lg text-xs shadow-lg shadow-cyan-500/25 transition active:scale-95" title="Sắp xếp toàn bộ 5 Agents tối ưu hệ sinh thái Google Gemini">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 fill-current text-slate-950"></i>
+        <span>Gemini All</span>
+      </button>
+
+      <!-- Connect All Button (KẾT NỐI TOÀN BỘ MESH) -->
+      <button id="connectAllBtn" onclick="triggerConnectAll()" class="flex items-center space-x-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs shadow-lg shadow-purple-500/25 transition active:scale-95" title="Kết nối toàn bộ mạng lưới 5 Agents (Full Mesh)">
+        <i data-lucide="zap" class="w-3.5 h-3.5 fill-current text-amber-300"></i>
+        <span>Connect All</span>
+      </button>
+
+      <!-- Interactive Add Link Button -->
+      <button onclick="openAddLinkModal()" class="flex items-center space-x-1.5 bg-slate-800/80 hover:bg-slate-700 border border-panelBorder px-2.5 py-1.5 rounded-lg text-xs font-medium text-cyan-300 transition" title="Tạo liên kết tùy chỉnh giữa 2 Agents">
+        <i data-lucide="link" class="w-3.5 h-3.5"></i>
+        <span>+ Link</span>
+      </button>
+
+      <!-- Pause Button -->
+      <button id="pauseBtn" onclick="togglePausePipeline()" class="flex items-center space-x-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-panelBorder px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-400 transition">
+        <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+        <span>Pause</span>
+      </button>
+
+      <!-- Add Agent -->
+      <button onclick="promptAddAgent()" class="flex items-center space-x-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-panelBorder px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 transition">
+        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+        <span>+ Agent</span>
+      </button>
+
+      <!-- Grid Toggle -->
+      <button id="gridToggleBtn" class="flex items-center space-x-1.5 bg-cyan-950/60 border border-cyan-500/40 text-cyan-400 px-2.5 py-1.5 rounded-lg text-xs font-medium transition hidden sm:flex">
+        <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+        <span>Grid</span>
+      </button>
+
+      <!-- Toggle Activity Sidebar -->
+      <button id="toggleSidebarBtn" onclick="toggleActivitySidebar()" class="flex items-center space-x-1.5 bg-slate-900/80 hover:bg-slate-800 border border-panelBorder hover:border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-300 transition" title="Ẩn/Hiện cột Activity">
+        <i data-lucide="panel-right" class="w-3.5 h-3.5 text-cyan-400"></i>
+        <span class="hidden sm:inline">Activity</span>
+      </button>
+    </div>
+
+    <!-- Right: Zoom & Layout Tools -->
+    <div class="flex items-center space-x-1 text-slate-400">
+      <button onclick="zoomCanvas(-0.1)" class="p-1.5 hover:bg-slate-800 rounded-lg transition" title="Zoom Out"><i data-lucide="zoom-out" class="w-4 h-4"></i></button>
+      <span id="zoomDisplay" class="text-xs font-mono font-medium px-1 text-cyan-400 select-none">100%</span>
+      <button onclick="zoomCanvas(0.1)" class="p-1.5 hover:bg-slate-800 rounded-lg transition" title="Zoom In"><i data-lucide="zoom-in" class="w-4 h-4"></i></button>
+      <button onclick="resetZoom()" class="p-1.5 hover:bg-slate-800 rounded-lg transition" title="Reset View"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
+      <button onclick="toggleFullscreen()" class="p-1.5 hover:bg-slate-800 rounded-lg transition" title="Fullscreen"><i data-lucide="maximize" class="w-4 h-4"></i></button>
+    </div>
+  </header>
+
+  <!-- MAIN BODY: CANVAS (LEFT) + DRAWER (FLOATING) + ACTIVITY SIDEBAR (RIGHT) -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- CANVAS WORKSPACE -->
+    <main id="canvasContainer" class="flex-1 h-full relative overflow-hidden bg-canvas bg-grid-dots cursor-grab active:cursor-grabbing select-none">
+      <!-- CANVAS VIEWPORT (CHỨA ĐỒNG THỜI CẢ SVG VÀ DOM NODES ĐỂ SCALE/PAN ĐỒNG BỘ 100%) -->
+      <div id="canvasViewport" class="absolute inset-0 origin-top-left transition-transform duration-75">
+        <!-- SVG EDGES LAYER -->
+        <svg id="svgEdges" class="absolute inset-0 w-[4000px] h-[4000px] pointer-events-none z-10 overflow-visible">
+          <defs>
+            <linearGradient id="edgeGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="50%" stop-color="#818cf8" />
+              <stop offset="100%" stop-color="#34d399" />
+            </linearGradient>
+
+            <filter id="particleGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.5" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+          </defs>
+          <g id="edgesGroup"></g>
+        </svg>
+
+        <!-- INTERACTIVE NODES LAYER -->
+        <div id="nodesContainer" class="absolute inset-0 w-[4000px] h-[4000px] z-20 pointer-events-auto">
+          <!-- Dynamic Nodes rendered by JS -->
+        </div>
+      </div>
+
+      <!-- BOTTOM STATUS OVERLAY -->
+      <div class="absolute bottom-4 left-4 z-20 flex items-center space-x-3 bg-panel/90 backdrop-blur border border-panelBorder px-3.5 py-2 rounded-xl text-xs shadow-2xl">
+        <div class="flex items-center space-x-2">
+          <span id="wsStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="wsStatusText" class="text-slate-300 font-medium">Connected (FastAPI Live)</span>
+        </div>
+        <div class="h-3.5 w-[1px] bg-panelBorder"></div>
+        <div class="text-slate-400">
+          Nodes: <span id="nodeCount" class="text-cyan-400 font-mono font-bold">5</span>
+        </div>
+        <div class="h-3.5 w-[1px] bg-panelBorder"></div>
+        <div class="text-slate-400">
+          Edges: <span id="edgeCount" class="text-purple-400 font-mono font-bold">14</span>
+        </div>
+        <div class="h-3.5 w-[1px] bg-panelBorder"></div>
+        <div class="text-slate-400 hidden sm:inline">
+          Tip: <span class="text-cyan-300">Bấm "Connect All" hoặc click Node để cấu hình & giao việc!</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- AGENT INSPECTOR & TASK DISPATCHER DRAWER (SLIDE-IN PANEL) -->
+    <div id="agentDrawer" class="hidden absolute top-0 bottom-0 left-auto right-80 md:right-96 w-96 bg-panel/98 backdrop-blur-xl border-l border-panelBorder z-40 shadow-2xl flex flex-col transition-all duration-300">
+      <!-- Drawer Header -->
+      <div class="h-14 border-b border-panelBorder px-4 flex items-center justify-between shrink-0 bg-slate-900/50">
+        <div class="flex items-center space-x-2.5">
+          <div id="drawerRoleIcon" class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="drawerAgentName" class="font-bold text-sm text-slate-100 leading-tight">Agent Name</h3>
+            <span id="drawerAgentRole" class="text-[10px] text-cyan-400 font-mono tracking-wider font-semibold uppercase">BUILDER</span>
+          </div>
+        </div>
+        <button onclick="closeDrawer()" class="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Drawer Tabs: [ Cấu Hình ] vs [ Giao Việc ] vs [ Kết Nối ] -->
+      <div class="px-4 py-2 border-b border-panelBorder flex space-x-1.5 shrink-0 bg-slate-900/30">
+        <button id="tabConfigBtn" onclick="switchDrawerTab('config')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition flex items-center justify-center space-x-1">
+          <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+          <span>Cấu Hình</span>
+        </button>
+        <button id="tabTaskBtn" onclick="switchDrawerTab('task')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition flex items-center justify-center space-x-1">
+          <i data-lucide="send" class="w-3.5 h-3.5"></i>
+          <span>Giao Việc</span>
+        </button>
+        <button id="tabLinksBtn" onclick="switchDrawerTab('links')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition flex items-center justify-center space-x-1">
+          <i data-lucide="git-fork" class="w-3.5 h-3.5"></i>
+          <span>Kết Nối</span>
+        </button>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- TAB 1: CẤU HÌNH AGENT -->
+        <div id="drawerTabConfig" class="space-y-4">
+          <!-- Tên Agent -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tên Tác Nhân (Agent Name)</label>
+            <input type="text" id="inputAgentName" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none transition font-medium" />
+          </div>
+
+          <!-- Vai Trò (Role) -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Vai Trò Hệ Thống (Role)</label>
+            <select id="selectAgentRole" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none transition font-medium">
+              <option value="LEADER">👑 LEADER (Chỉ huy / Điều phối tổng thể)</option>
+              <option value="BUILDER">🛠️ BUILDER (Nghiên cứu / Sinh mã nguồn)</option>
+              <option value="TESTER">🧪 TESTER (Viết nội dung / Thử nghiệm)</option>
+              <option value="CHECKER">🔍 CHECKER (Kiểm định chất lượng / An ninh)</option>
+              <option value="PLANNER">💎 PLANNER (Lập kế hoạch chiến lược)</option>
+            </select>
+          </div>
+
+          <!-- Mô Hình AI (Model) -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Mô Hình AI (AI Model Provider)</label>
+            <select id="selectAgentModel" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none transition font-medium">
+              <optgroup label="🚀 Google DeepMind Siêu Thế Hệ Mới (Gemini 4, 3.8, 3.6 & 3 Flash)">
+                <option value="Gemini 4 Argon">Gemini 4 Argon (Google Flagship — Auto-Shield / 100% Uptime)</option>
+                <option value="Gemini 4 Carbon">Gemini 4 Carbon (Google Multimodal Flagship — Auto-Shield)</option>
+                <option value="Gemini 4 Neon">Gemini 4 Neon (Google Lightweight Agent — Auto-Shield)</option>
+                <option value="Gemini 3.8 Flash">Gemini 3.8 Flash (Google DeepMind — Siêu tốc độ thế hệ 3.8)</option>
+                <option value="Gemini 3.6 Flash">Gemini 3.6 Flash (⚡ LIVE HTTP 200 — Đỉnh cao thế hệ 3.6)</option>
+                <option value="Gemini 3 Flash Preview">Gemini 3 Flash Preview (⚡ LIVE HTTP 200 — Lập luận đa tác tử)</option>
+                <option value="Gemini 3.1 Flash Lite">Gemini 3.1 Flash Lite (⚡ LIVE HTTP 200 — Cực nhanh)</option>
+                <option value="Gemini 2.5 Flash Lite">Gemini 2.5 Flash Lite (⚡ LIVE HTTP 200 — Phản hồi 0.69s)</option>
+                <option value="Gemini 2.5 Flash">Gemini 2.5 Flash (⚡ LIVE HTTP 200 — Cân bằng tiêu chuẩn)</option>
+              </optgroup>
+              <optgroup label="🧠 Anthropic Claude">
+                <option value="Claude 3.7 Sonnet">Claude 3.7 Sonnet (Hybrid Reasoning)</option>
+                <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet (Anthropic - Chuẩn mực Code & Phân tích)</option>
+                <option value="Claude 3.5 Haiku">Claude 3.5 Haiku (Phản xạ tức thì)</option>
+                <option value="Claude 3 Opus">Claude 3 Opus (Viết học thuật cao cấp)</option>
+              </optgroup>
+              <optgroup label="⚡ OpenAI">
+                <option value="GPT-4o">GPT-4o (OpenAI - Omni Flagship)</option>
+                <option value="GPT-4o mini">GPT-4o mini (Nhẹ & Tiết kiệm)</option>
+                <option value="o1 / o3-mini">o1 / o3-mini (Chain-of-Thought)</option>
+              </optgroup>
+              <optgroup label="🐋 DeepSeek">
+                <option value="DeepSeek-R1">DeepSeek-R1 (Mã nguồn mở suy luận cao cấp)</option>
+                <option value="DeepSeek-V3">DeepSeek-V3 (671B MoE Đa nhiệm)</option>
+              </optgroup>
+              <optgroup label="📱 Edge Mobile & Cục bộ">
+                <option value="Snapdragon 8+ Gen 1 (Xiaomi 12S Pro @ 192.168.1.101)">Snapdragon 8+ Gen 1 (Xiaomi 12S Pro @ Wi-Fi LAN)</option>
+                <option value="Local Python Execution Sandbox">Local Python Execution Sandbox</option>
+              </optgroup>
+            </select>
+            <p class="text-[10px] text-cyan-400/80 mt-1">✓ Kết nối toàn bộ Model: Tự động chạy với Google Gemini Live API hoặc Neural Engine.</p>
+          </div>
+
+          <!-- Strategy Tag -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Chiến Lược Hoạt Động (Strategy Tag)</label>
+            <select id="selectAgentTag" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none transition font-medium">
+              <option value="DOT">DOT (Direct Orchestration Tree)</option>
+              <option value="RAG">RAG (Retrieval-Augmented Generation)</option>
+              <option value="REACT">REACT (Reasoning + Acting Loop)</option>
+              <option value="DIRECT">DIRECT (Direct Execution)</option>
+              <option value="COT">COT (Chain of Thought)</option>
+            </select>
+          </div>
+
+          <!-- System Prompt -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Chỉ Dẫn Hệ Thống (System Prompt)</label>
+            <textarea id="inputSystemPrompt" rows="3" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg p-2.5 text-xs text-slate-100 outline-none transition font-mono leading-relaxed" placeholder="Định nghĩa bản sắc và quy chuẩn cho tác tử..."></textarea>
+          </div>
+
+          <!-- Save Button -->
+          <button onclick="saveAgentConfig()" class="w-full py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs rounded-lg shadow-lg shadow-cyan-500/20 transition active:scale-95 flex items-center justify-center space-x-1.5">
+            <i data-lucide="check" class="w-4 h-4"></i>
+            <span>Lưu Cấu Hình Tác Nhân</span>
+          </button>
+        </div>
+
+        <!-- TAB 2: GIAO VIỆC TRỰC TIẾP -->
+        <div id="drawerTabTask" class="space-y-4 hidden">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nội Dung Nhiệm Vụ (Task Prompt)</label>
+            <textarea id="inputTaskPrompt" rows="4" class="w-full bg-slate-900 border border-panelBorder focus:border-emerald-500 rounded-lg p-2.5 text-xs text-slate-100 outline-none transition font-sans leading-relaxed" placeholder="Nhập chỉ thị cần tác tử thực thi ngay..."></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Chuyển Giao Kết Quả Sang Agent (Handoff Target)</label>
+            <select id="selectHandoffTarget" class="w-full bg-slate-900 border border-panelBorder focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none transition font-medium">
+              <!-- Dynamically populated -->
+            </select>
+          </div>
+
+          <!-- Quick Samples -->
+          <div>
+            <span class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Mẫu lệnh nhanh:</span>
+            <div class="flex flex-wrap gap-1.5 mt-1.5">
+              <button onclick="setSampleTask('Nghiên cứu kiến trúc Model Merging trên arXiv và trích xuất ma trận so sánh')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition">📚 Research arXiv</button>
+              <button onclick="setSampleTask('Soạn thảo đặc tả kỹ thuật cho Zero-Polling Watchdog')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition">📝 Viết Draft</button>
+              <button onclick="setSampleTask('Audit lại toàn bộ công thức và kiểm tra tính nhất quán 98%')" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition">🔍 Audit Review</button>
+            </div>
+          </div>
+
+          <!-- Dispatch Button -->
+          <button onclick="dispatchAgentTask()" class="w-full py-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-xs rounded-lg shadow-lg shadow-emerald-500/20 transition active:scale-95 flex items-center justify-center space-x-1.5">
+            <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+            <span id="dispatchBtnText">Giao Việc & Kích Hoạt (Dispatch)</span>
+          </button>
+
+          <!-- Result Preview Box -->
+          <div id="drawerOutputBox" class="hidden p-3 bg-slate-900/90 border border-panelBorder rounded-xl space-y-1.5">
+            <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
+              <span class="flex items-center space-x-1">
+                <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
+                <span>Kết Quả Thực Thi (Execution Output)</span>
+              </span>
+              <span class="text-emerald-400 text-[10px] font-mono">Live</span>
+            </div>
+            <pre id="drawerOutputContent" class="text-[11px] text-slate-300 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto bg-slate-950 p-2 rounded border border-panelBorder/40"></pre>
+          </div>
+        </div>
+
+        <!-- TAB 3: QUẢN LÝ KẾT NỐI (LINKS & EDGES) -->
+        <div id="drawerTabLinks" class="space-y-4 hidden">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-semibold text-slate-300">Các Đường Nối Hiện Tại (Active Links)</label>
+              <button onclick="triggerConnectAll()" class="text-[10px] text-purple-400 hover:text-purple-300 font-medium">⚡ Mesh Tất Cả</button>
+            </div>
+            <div id="drawerLinksList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Form Thêm Liên Kết Nhanh -->
+          <div class="pt-3 border-t border-panelBorder space-y-2.5">
+            <span class="text-xs font-semibold text-slate-200 block">➕ Nối Thêm Với Agent Khác:</span>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Nối Tới (Target Agent):</label>
+              <select id="quickLinkTarget" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none">
+                <!-- Populated by JS -->
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Nhãn Nhiệm Vụ (Label):</label>
+              <input type="text" id="quickLinkLabel" placeholder="assign task / sync data / audit" class="w-full bg-slate-900 border border-panelBorder focus:border-cyan-500 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 outline-none" value="assign task" />
+            </div>
+            <button onclick="createQuickLink()" class="w-full py-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-lg shadow transition flex items-center justify-center space-x-1">
+              <i data-lucide="link" class="w-3.5 h-3.5"></i>
+              <span>Tạo Liên Kết Này</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- RIGHT ACTIVITY FEED (LIVE STREAM) -->
+    <aside id="activitySidebar" class="w-80 md:w-96 bg-panel/95 backdrop-blur-md border-l border-panelBorder flex flex-col shrink-0 z-20 transition-all duration-300">
+      <!-- Activity Header -->
+      <div class="h-14 border-b border-panelBorder px-4 flex items-center justify-between shrink-0 bg-slate-900/30">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="activity" class="w-4 h-4 text-cyan-400"></i>
+          <h3 class="font-bold text-sm text-slate-200">Activity</h3>
+          <span id="activityCountBadge" class="bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px] font-mono px-2 py-0.5 rounded-full font-bold">7</span>
+        </div>
+        <div class="flex items-center space-x-1.5">
+          <button onclick="clearActivities()" class="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 transition" title="Xóa lịch sử"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          <button onclick="toggleActivitySidebar()" class="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200 transition" title="Thu gọn"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+
+      <!-- Filter Tabs -->
+      <div class="px-4 py-2 border-b border-panelBorder flex space-x-1 text-xs shrink-0 bg-slate-900/20">
+        <button onclick="filterActivities('All')" class="act-filter px-2.5 py-1 rounded-md text-slate-100 bg-slate-800 transition font-bold">All</button>
+        <button onclick="filterActivities('Working')" class="act-filter px-2.5 py-1 rounded-md hover:text-slate-200 text-slate-400 transition">Working</button>
+        <button onclick="filterActivities('Done')" class="act-filter px-2.5 py-1 rounded-md hover:text-slate-200 text-slate-400 transition">Done</button>
+        <button onclick="filterActivities('Waiting')" class="act-filter px-2.5 py-1 rounded-md hover:text-slate-200 text-slate-400 transition">Waiting</button>
+        <button onclick="filterActivities('Errors')" class="act-filter px-2.5 py-1 rounded-md hover:text-rose-300 text-slate-400 transition">Errors</button>
+      </div>
+
+      <!-- Activity List -->
+      <div id="activityList" class="flex-1 overflow-y-auto p-4 space-y-3">
+        <!-- Rendered by JS -->
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- MODAL: TẠO LIÊN KẾT MỚI (+ LINK) -->
+  <div id="addLinkModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-panel border border-panelBorder rounded-2xl w-full max-w-md p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-panelBorder pb-3">
+        <div class="flex items-center space-x-2">
+          <i data-lucide="git-fork" class="w-5 h-5 text-purple-400"></i>
+          <h3 class="font-bold text-sm text-slate-100">Tạo Liên Kết Mới Giữa 2 Agents</h3>
+        </div>
+        <button onclick="closeAddLinkModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Nguồn (Source Agent):</label>
+          <select id="modalLinkSource" class="w-full bg-slate-900 border border-panelBorder rounded-lg px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-400">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Đích (Target Agent):</label>
+          <select id="modalLinkTarget" class="w-full bg-slate-900 border border-panelBorder rounded-lg px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-400">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Nhãn Kết Nối (Task Flow Label):</label>
+          <input type="text" id="modalLinkLabel" class="w-full bg-slate-900 border border-panelBorder rounded-lg px-3 py-2 text-xs text-slate-100 outline-none focus:border-cyan-400" placeholder="ví dụ: assign task, supply findings, audit report..." value="assign task" />
+        </div>
+      </div>
+
+      <div class="flex space-x-2 pt-2 border-t border-panelBorder">
+        <button onclick="closeAddLinkModal()" class="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs rounded-lg transition">Hủy</button>
+        <button onclick="submitAddLinkModal()" class="flex-1 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs rounded-lg shadow-lg shadow-purple-500/20 transition">Tạo Kết Nối</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT ORCHESTRATION CLIENT -->
+  <script>
+    let workflow = {
+      pipeline_name: "AI Research Pipeline",
+      is_running: false,
+      nodes: [],
+      edges: [],
+      activities: []
+    };
+
+    let selectedNodeId = null;
+    let ws = null;
+    let currentFilter = 'All';
+    let zoomLevel = 1.0;
+    let panOffset = { x: 0, y: 0 };
+
+    // WebSocket Connection
+    function connectWS() {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        document.getElementById('wsStatusDot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+        document.getElementById('wsStatusText').innerText = 'Connected (FastAPI Live)';
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+        handleWSMessage(msg);
+      };
+
+      ws.onclose = () => {
+        document.getElementById('wsStatusDot').className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        document.getElementById('wsStatusText').innerText = 'Disconnected (Reconnecting...)';
+        setTimeout(connectWS, 2000);
+      };
+    }
+
+    function handleWSMessage(msg) {
+      if (msg.type === "INITIAL_STATE" || msg.type === "STATE_SYNC") {
+        workflow = msg.data;
+        renderCanvas();
+        renderActivities();
+        if (selectedNodeId) {
+          const node = workflow.nodes.find(n => n.id === selectedNodeId);
+          if (node) populateDrawer(node);
+        }
+      } else if (msg.type === "NODE_UPDATED") {
+        const idx = workflow.nodes.findIndex(n => n.id === msg.data.id);
+        if (idx !== -1) {
+          workflow.nodes[idx] = msg.data;
+          renderCanvas();
+          if (selectedNodeId === msg.data.id) {
+            populateDrawer(msg.data);
+          }
+        }
+      } else if (msg.type === "EDGE_UPDATED") {
+        const idx = workflow.edges.findIndex(e => e.id === msg.data.id);
+        if (idx !== -1) {
+          workflow.edges[idx] = msg.data;
+          renderEdges();
+        }
+      } else if (msg.type === "ACTIVITY_ADDED") {
+        workflow.activities.unshift(msg.data);
+        renderActivities();
+      } else if (msg.type === "PIPELINE_STARTED") {
+        workflow.is_running = true;
+        document.getElementById('runBtnText').innerText = "Running...";
+        document.getElementById('runBtn').classList.add('animate-pulse');
+      } else if (msg.type === "PIPELINE_STOPPED") {
+        workflow.is_running = false;
+        document.getElementById('runBtnText').innerText = "Run Flow";
+        document.getElementById('runBtn').classList.remove('animate-pulse');
+      }
+    }
+
+    const ROLE_CONFIG = {
+      LEADER: {
+        border: 'border-amber-400/80',
+        glow: 'shadow-[0_0_22px_rgba(251,191,36,0.25)]',
+        badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+        dot: 'bg-amber-400',
+        icon: 'crown'
+      },
+      BUILDER: {
+        border: 'border-cyan-400/80',
+        glow: 'shadow-[0_0_22px_rgba(34,211,238,0.25)]',
+        badge: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+        dot: 'bg-cyan-400',
+        icon: 'wrench'
+      },
+      TESTER: {
+        border: 'border-emerald-400/80',
+        glow: 'shadow-[0_0_22px_rgba(52,211,153,0.25)]',
+        badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+        dot: 'bg-emerald-400',
+        icon: 'flask-conical'
+      },
+      CHECKER: {
+        border: 'border-indigo-400/80',
+        glow: 'shadow-[0_0_22px_rgba(129,140,248,0.25)]',
+        badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+        dot: 'bg-indigo-400',
+        icon: 'scan-search'
+      },
+      PLANNER: {
+        border: 'border-pink-400/80',
+        glow: 'shadow-[0_0_22px_rgba(244,114,182,0.25)]',
+        badge: 'bg-pink-500/20 text-pink-300 border-pink-500/30',
+        dot: 'bg-pink-400',
+        icon: 'gem'
+      }
+    };
+
+    function renderCanvas() {
+      const container = document.getElementById('nodesContainer');
+      container.innerHTML = '';
+      document.getElementById('nodeCount').innerText = workflow.nodes.length;
+      document.getElementById('edgeCount').innerText = workflow.edges.length;
+
+      workflow.nodes.forEach(node => {
+        const el = document.createElement('div');
+        el.id = `node-${node.id}`;
+        el.className = 'absolute cursor-pointer select-none transition-all duration-200';
+        el.style.left = `${node.x}px`;
+        el.style.top = `${node.y}px`;
+
+        const cfg = ROLE_CONFIG[node.role] || ROLE_CONFIG.BUILDER;
+        const isWorking = node.status === 'WORKING';
+        const workingGlow = isWorking ? 'ring-2 ring-cyan-400 ring-offset-2 ring-offset-slate-900 animate-pulse' : '';
+        const isSelected = selectedNodeId === node.id;
+        const selectedGlow = isSelected ? 'ring-4 ring-cyan-400/90 ring-offset-2 ring-offset-canvas shadow-[0_0_30px_rgba(34,211,238,0.6)]' : '';
+
+        // Click to inspect node
+        el.addEventListener('click', (e) => {
+          if (el._hasMoved) {
+            el._hasMoved = false;
+            return;
+          }
+          openNodeInspector(node.id);
+        });
+
+        if (node.role === 'PLANNER') {
+          el.innerHTML = `
+            <div class="relative w-36 h-36 flex items-center justify-center">
+              <!-- Hardware Connector Ports on Diamond Tips -->
+              <div class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-pink-400/80 shadow-[0_0_6px_rgba(244,114,182,0.8)] z-30"></div>
+              <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-pink-400/80 shadow-[0_0_6px_rgba(244,114,182,0.8)] z-30"></div>
+              <div class="absolute top-1/2 -left-1 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-pink-400/80 shadow-[0_0_6px_rgba(244,114,182,0.8)] z-30"></div>
+              <div class="absolute top-1/2 -right-1 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-pink-400/80 shadow-[0_0_6px_rgba(244,114,182,0.8)] z-30"></div>
+
+              <div class="absolute inset-0 bg-panel/95 border-2 ${cfg.border} ${cfg.glow} ${selectedGlow} rotate-45 rounded-2xl shadow-xl transition-all"></div>
+              <div class="relative z-10 flex flex-col items-center justify-center text-center p-2">
+                <i data-lucide="${cfg.icon}" class="w-4 h-4 text-pink-400 mb-1"></i>
+                <div class="text-[10px] font-bold tracking-widest text-pink-300 uppercase">${node.name}</div>
+                <div class="mt-1 bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] px-1.5 py-0.5 rounded font-mono font-semibold">${node.tag}</div>
+              </div>
+            </div>
+          `;
+        } else {
+          el.innerHTML = `
+            <div class="relative w-56 bg-panel/95 backdrop-blur-md rounded-2xl border-2 ${cfg.border} ${cfg.glow} ${workingGlow} ${selectedGlow} p-3.5 shadow-2xl transition-all hover:scale-[1.02]">
+              <!-- Hardware Connector Ports -->
+              <div class="absolute -top-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-cyan-400/80 shadow-[0_0_6px_rgba(34,211,238,0.8)]"></div>
+              <div class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-cyan-400/80 shadow-[0_0_6px_rgba(34,211,238,0.8)]"></div>
+              <div class="absolute top-1/2 -left-1 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-cyan-400/80 shadow-[0_0_6px_rgba(34,211,238,0.8)]"></div>
+              <div class="absolute top-1/2 -right-1 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-slate-900 border border-cyan-400/80 shadow-[0_0_6px_rgba(34,211,238,0.8)]"></div>
+
+              <!-- Header Bar -->
+              <div class="flex items-center justify-between pb-2 border-b border-panelBorder/70">
+                <div class="flex items-center space-x-1.5">
+                  <i data-lucide="${cfg.icon}" class="w-3.5 h-3.5 text-slate-300"></i>
+                  <span class="text-[11px] font-extrabold tracking-wider text-slate-200 uppercase">${node.role}</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full ${node.status === 'WORKING' ? 'bg-amber-400 animate-ping' : 'bg-emerald-400'}"></span>
+                  <span class="text-[9px] font-bold tracking-wider ${node.status === 'WORKING' ? 'text-amber-400' : 'text-emerald-400'} uppercase">LIVE</span>
+                  <button onclick="event.stopPropagation(); openNodeInspector('${node.id}')" class="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-cyan-300 transition" title="Cấu hình & Giao việc">
+                    <i data-lucide="settings" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Main Title & Model Info -->
+              <div class="py-2.5">
+                <h4 class="font-bold text-sm text-white tracking-wide">${node.name}</h4>
+                <div class="flex items-center space-x-2 mt-1">
+                  <span class="text-[11px] text-slate-400 font-medium">${node.model}</span>
+                  <span class="bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 text-[9px] px-1.5 py-0.2 rounded font-mono font-bold">${node.tag}</span>
+                </div>
+              </div>
+
+              <!-- Status & Task Note -->
+              ${node.current_task ? `
+                <div class="mt-1 p-1.5 bg-slate-900/80 rounded border border-panelBorder text-[10px] text-slate-300 flex items-center space-x-1">
+                  <i data-lucide="loader-2" class="w-3 h-3 text-cyan-400 ${node.status === 'WORKING' ? 'animate-spin' : ''}"></i>
+                  <span class="truncate">${node.current_task}</span>
+                </div>
+              ` : ''}
+
+              <!-- Bottom Stats -->
+              <div class="mt-2 pt-2 border-t border-panelBorder/50 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                <span>${node.tokens_used.toLocaleString()} tkns</span>
+                ${node.consistency_score ? `<span class="text-emerald-400 font-bold">${node.consistency_score}% score</span>` : `<span>${node.elapsed_time}s</span>`}
+              </div>
+            </div>
+          `;
+        }
+
+        makeDraggable(el, node);
+        container.appendChild(el);
+      });
+
+      lucide.createIcons();
+      renderEdges();
+    }
+
+    function renderEdges() {
+      const g = document.getElementById('edgesGroup');
+      g.innerHTML = '';
+
+      workflow.edges.forEach(edge => {
+        const sourceNode = workflow.nodes.find(n => n.id === edge.source);
+        const targetNode = workflow.nodes.find(n => n.id === edge.target);
+        if (!sourceNode || !targetNode) return;
+
+        let sx, sy, tx, ty, cx1, cy1, cx2, cy2;
+        const sRole = sourceNode.role;
+        const tRole = targetNode.role;
+
+        // Chuẩn hoá toạ độ cổng kết nối và độ cong theo thiết kế gốc
+        if (edge.id === 'e-res-orch') {
+          // Đường cong trên: Deep Researcher -> Orchestrator (report findings)
+          sx = sourceNode.x;
+          sy = sourceNode.y + 45;
+          tx = targetNode.x + 224;
+          ty = targetNode.y + 45;
+          cx1 = sx - 75;
+          cy1 = sy - 45;
+          cx2 = tx + 75;
+          cy2 = ty - 45;
+        } else if (edge.id === 'e-orch-res') {
+          // Đường cong dưới: Orchestrator -> Deep Researcher (assign task)
+          sx = sourceNode.x + 224;
+          sy = sourceNode.y + 105;
+          tx = targetNode.x;
+          ty = targetNode.y + 105;
+          cx1 = sx + 75;
+          cy1 = sy + 45;
+          cx2 = tx - 75;
+          cy2 = ty + 45;
+        } else if (edge.id === 'e-orch-wri') {
+          // Đường thẳng đứng: Orchestrator -> Content Writer (assign task)
+          sx = sourceNode.x + 112;
+          sy = sourceNode.y + 154;
+          tx = targetNode.x + 112;
+          ty = targetNode.y;
+          cx1 = sx;
+          cy1 = sy + 30;
+          cx2 = tx;
+          cy2 = ty - 30;
+        } else if (edge.id === 'e-wri-rev') {
+          // Đường ngang: Content Writer -> Quality Reviewer (submit draft)
+          sx = sourceNode.x + 224;
+          sy = sourceNode.y + 77;
+          tx = targetNode.x;
+          ty = targetNode.y + 77;
+          cx1 = sx + 50;
+          cy1 = sy;
+          cx2 = tx - 50;
+          cy2 = ty;
+        } else if (edge.id === 'e-rev-orch') {
+          // Đường chéo trên: Quality Reviewer -> Orchestrator (audit report)
+          sx = sourceNode.x + 40;
+          sy = sourceNode.y;
+          tx = targetNode.x + 224;
+          ty = targetNode.y + 115;
+          cx1 = (sx + tx) / 2 + 70;
+          cy1 = (sy + ty) / 2 - 50;
+          cx2 = (sx + tx) / 2 + 50;
+          cy2 = (sy + ty) / 2 - 70;
+        } else if (edge.id === 'e-orch-rev') {
+          // Đường chéo dưới: Orchestrator -> Quality Reviewer (assign task)
+          sx = sourceNode.x + 180;
+          sy = sourceNode.y + 154;
+          tx = targetNode.x;
+          ty = targetNode.y + 50;
+          cx1 = (sx + tx) / 2 - 60;
+          cy1 = (sy + ty) / 2 + 50;
+          cx2 = (sx + tx) / 2 - 40;
+          cy2 = (sy + ty) / 2 + 70;
+        } else if (edge.id === 'e-plan-orch') {
+          // Cung vòm trên cao: Planner -> Orchestrator (deliver roadmap)
+          sx = sourceNode.x + 72;
+          sy = sourceNode.y;
+          tx = targetNode.x + 112;
+          ty = targetNode.y;
+          cx1 = 680;
+          cy1 = 20;
+          cx2 = 320;
+          cy2 = 20;
+        } else if (edge.id === 'e-orch-plan') {
+          // Luồng ngang giữa: Orchestrator -> Planner (request spec)
+          sx = sourceNode.x + 224;
+          sy = sourceNode.y + 125;
+          tx = targetNode.x;
+          ty = targetNode.y + 72;
+          cx1 = 440;
+          cy1 = 330;
+          cx2 = 640;
+          cy2 = 330;
+        } else if (edge.id === 'e-res-plan') {
+          // Vòm trên: Deep Researcher -> Planner (supply findings)
+          sx = sourceNode.x + 224;
+          sy = sourceNode.y + 35;
+          tx = targetNode.x + 72;
+          ty = targetNode.y;
+          cx1 = 745;
+          cy1 = 160;
+          cx2 = 785;
+          cy2 = 180;
+        } else if (edge.id === 'e-plan-res') {
+          // Vòm dưới: Planner -> Deep Researcher (research criteria)
+          sx = sourceNode.x;
+          sy = sourceNode.y + 72;
+          tx = targetNode.x + 224;
+          ty = targetNode.y + 120;
+          cx1 = 745;
+          cy1 = 295;
+          cx2 = 725;
+          cy2 = 275;
+        } else if (edge.id === 'e-rev-plan') {
+          // Chéo trên: Quality Reviewer -> Planner (verify milestone)
+          sx = sourceNode.x + 224;
+          sy = sourceNode.y + 45;
+          tx = targetNode.x + 30;
+          ty = targetNode.y + 110;
+          cx1 = 730;
+          cy1 = 440;
+          cx2 = 750;
+          cy2 = 390;
+        } else if (edge.id === 'e-plan-rev') {
+          // Chéo dưới: Planner -> Quality Reviewer (audit policy)
+          sx = sourceNode.x + 72;
+          sy = sourceNode.y + 144;
+          tx = targetNode.x + 224;
+          ty = targetNode.y + 115;
+          cx1 = 810;
+          cy1 = 480;
+          cx2 = 780;
+          cy2 = 540;
+        } else if (edge.id === 'e-plan-wri') {
+          // Cung vòm dưới rộng: Planner -> Content Writer (content outline)
+          sx = sourceNode.x + 72;
+          sy = sourceNode.y + 144;
+          tx = targetNode.x + 112;
+          ty = targetNode.y + 154;
+          cx1 = 780;
+          cy1 = 660;
+          cx2 = 360;
+          cy2 = 660;
+        } else if (edge.id === 'e-res-wri') {
+          // Đường chéo xuyên tâm: Deep Researcher -> Content Writer (context handoff)
+          sx = sourceNode.x;
+          sy = sourceNode.y + 130;
+          tx = targetNode.x + 224;
+          ty = targetNode.y + 25;
+          cx1 = (sx + tx) / 2 + 30;
+          cy1 = (sy + ty) / 2 - 20;
+          cx2 = (sx + tx) / 2 - 30;
+          cy2 = (sy + ty) / 2 + 20;
+        } else {
+          // Fallback định tuyến động thông minh cho các cạnh do người dùng tự tạo (+ Link)
+          const sw = sRole === 'PLANNER' ? 144 : 224;
+          const sh = sRole === 'PLANNER' ? 144 : 154;
+          const tw = tRole === 'PLANNER' ? 144 : 224;
+          const th = tRole === 'PLANNER' ? 144 : 154;
+          const scx = sourceNode.x + sw / 2;
+          const scy = sourceNode.y + sh / 2;
+          const tcx = targetNode.x + tw / 2;
+          const tcy = targetNode.y + th / 2;
+          const dx = tcx - scx;
+          const dy = tcy - scy;
+
+          if (Math.abs(dx) > Math.abs(dy)) {
+            sx = dx > 0 ? sourceNode.x + sw : sourceNode.x;
+            sy = scy;
+            tx = dx > 0 ? targetNode.x : targetNode.x + tw;
+            ty = tcy;
+            cx1 = sx + dx * 0.4;
+            cy1 = sy;
+            cx2 = tx - dx * 0.4;
+            cy2 = ty;
+          } else {
+            sx = scx;
+            sy = dy > 0 ? sourceNode.y + sh : sourceNode.y;
+            tx = tcx;
+            ty = dy > 0 ? targetNode.y : targetNode.y + th;
+            cx1 = sx;
+            cy1 = sy + dy * 0.4;
+            cx2 = tx;
+            cy2 = ty - dy * 0.4;
+          }
+        }
+
+        const pathData = `M ${sx} ${sy} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${tx} ${ty}`;
+
+        // Base glow path
+        const glowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        glowPath.setAttribute('d', pathData);
+        glowPath.setAttribute('fill', 'none');
+        glowPath.setAttribute('stroke', edge.is_active ? 'rgba(34, 211, 238, 0.45)' : 'rgba(56, 189, 248, 0.15)');
+        glowPath.setAttribute('stroke-width', edge.is_active ? '6' : '3');
+        g.appendChild(glowPath);
+
+        // Core path
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', pathData);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', edge.is_active ? '#38bdf8' : '#334155');
+        path.setAttribute('stroke-width', edge.is_active ? '2.5' : '1.5');
+        if (edge.animated || edge.is_active) {
+          path.classList.add('edge-animated');
+        }
+        g.appendChild(path);
+
+        // Hạt phát sáng di chuyển dọc theo đường cong (Traveling Particle)
+        const particle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        particle.setAttribute('r', edge.is_active ? '4' : '3');
+        particle.setAttribute('fill', edge.is_active ? '#22d3ee' : '#38bdf8');
+        particle.setAttribute('filter', 'url(#particleGlow)');
+        
+        const anim = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
+        anim.setAttribute('path', pathData);
+        anim.setAttribute('dur', edge.is_active ? '2s' : '4s');
+        anim.setAttribute('repeatCount', 'indefinite');
+        particle.appendChild(anim);
+        g.appendChild(particle);
+
+        // Nhãn nhiệm vụ (Badge Pill) bám chính xác trên đường cong tại t = 0.5
+        const mx = 0.125 * sx + 0.375 * cx1 + 0.375 * cx2 + 0.125 * tx;
+        const my = 0.125 * sy + 0.375 * cy1 + 0.375 * cy2 + 0.125 * ty;
+
+        const labelG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        labelG.setAttribute('transform', `translate(${mx}, ${my})`);
+
+        const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        const textWidth = edge.label.length * 6.5 + 18;
+        rect.setAttribute('x', -textWidth / 2);
+        rect.setAttribute('y', -10);
+        rect.setAttribute('width', textWidth);
+        rect.setAttribute('height', 20);
+        rect.setAttribute('rx', 10);
+        rect.setAttribute('fill', '#090d16');
+        rect.setAttribute('stroke', edge.is_active ? '#38bdf8' : '#1e293b');
+        rect.setAttribute('stroke-width', '1');
+        labelG.appendChild(rect);
+
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', 0);
+        text.setAttribute('y', 3.5);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('fill', edge.is_active ? '#38bdf8' : '#94a3b8');
+        text.setAttribute('font-size', '9.5');
+        text.setAttribute('font-weight', '600');
+        text.setAttribute('font-family', 'ui-monospace, monospace');
+        text.textContent = edge.label;
+        labelG.appendChild(text);
+
+        g.appendChild(labelG);
+      });
+    }
+
+    // Draggable Nodes
+    function makeDraggable(el, node) {
+      let isDragging = false;
+      let lastX, lastY;
+      let hasMoved = false;
+
+      el.addEventListener('mousedown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+        hasMoved = false;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        el.style.zIndex = 50;
+
+        function onMouseMove(e) {
+          if (!isDragging) return;
+          const dx = (e.clientX - lastX) / zoomLevel;
+          const dy = (e.clientY - lastY) / zoomLevel;
+          if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+            hasMoved = true;
+          }
+          lastX = e.clientX;
+          lastY = e.clientY;
+          node.x += dx;
+          node.y += dy;
+          el.style.left = `${node.x}px`;
+          el.style.top = `${node.y}px`;
+          renderEdges();
+        }
+
+        function onMouseUp() {
+          isDragging = false;
+          el.style.zIndex = 20;
+          el._hasMoved = hasMoved;
+          document.removeEventListener('mousemove', onMouseMove);
+          document.removeEventListener('mouseup', onMouseUp);
+        }
+
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+      });
+    }
+
+    // DRAWER & INSPECTOR FUNCTIONS
+    function openNodeInspector(nodeId) {
+      selectedNodeId = nodeId;
+      renderCanvas();
+
+      const node = workflow.nodes.find(n => n.id === nodeId);
+      if (!node) return;
+
+      populateDrawer(node);
+      const drawer = document.getElementById('agentDrawer');
+      drawer.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeDrawer() {
+      selectedNodeId = null;
+      document.getElementById('agentDrawer').classList.add('hidden');
+      renderCanvas();
+    }
+
+    function populateDrawer(node) {
+      document.getElementById('drawerAgentName').innerText = node.name;
+      document.getElementById('drawerAgentRole').innerText = node.role;
+      document.getElementById('inputAgentName').value = node.name;
+      document.getElementById('selectAgentRole').value = node.role;
+      document.getElementById('selectAgentModel').value = node.model;
+      document.getElementById('selectAgentTag').value = node.tag;
+      document.getElementById('inputSystemPrompt').value = node.system_prompt || `Bạn là ${node.name}, đảm nhận vai trò ${node.role}.`;
+
+      // Populate handoff targets dropdown
+      const selectTarget = document.getElementById('selectHandoffTarget');
+      selectTarget.innerHTML = '<option value="">-- Không chuyển giao (Chỉ thực thi cục bộ) --</option>';
+      workflow.nodes.filter(n => n.id !== node.id).forEach(other => {
+        const opt = document.createElement('option');
+        opt.value = other.id;
+        opt.innerText = `Chuyển giao tới ${other.name} (${other.role})`;
+        selectTarget.appendChild(opt);
+      });
+
+      // Populate Quick Link Target
+      const quickTarget = document.getElementById('quickLinkTarget');
+      quickTarget.innerHTML = '';
+      workflow.nodes.filter(n => n.id !== node.id).forEach(other => {
+        const opt = document.createElement('option');
+        opt.value = other.id;
+        opt.innerText = `${other.name} (${other.role})`;
+        quickTarget.appendChild(opt);
+      });
+
+      // Populate active links for this agent
+      const linksList = document.getElementById('drawerLinksList');
+      linksList.innerHTML = '';
+      const connectedEdges = workflow.edges.filter(e => e.source === node.id || e.target === node.id);
+      
+      if (connectedEdges.length === 0) {
+        linksList.innerHTML = '<div class="text-[11px] text-slate-500 italic p-2 bg-slate-900/60 rounded">Chưa có liên kết nào nối với Agent này.</div>';
+      } else {
+        connectedEdges.forEach(e => {
+          const isOut = e.source === node.id;
+          const otherId = isOut ? e.target : e.source;
+          const otherNode = workflow.nodes.find(n => n.id === otherId);
+          const otherName = otherNode ? otherNode.name : otherId;
+          
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between p-2 bg-slate-900/80 border border-panelBorder rounded-lg text-xs';
+          row.innerHTML = `
+            <div class="flex items-center space-x-1.5 truncate">
+              <span class="text-[10px] font-mono ${isOut ? 'text-cyan-400' : 'text-emerald-400'} font-bold">${isOut ? 'OUT ➔' : 'IN ⬅'}</span>
+              <span class="text-slate-200 font-medium truncate">${otherName}</span>
+              <span class="text-[10px] text-slate-400 font-mono bg-slate-800 px-1 rounded truncate">"${e.label}"</span>
+            </div>
+            <button onclick="deleteEdge('${e.id}')" class="p-1 hover:bg-rose-900/40 text-slate-400 hover:text-rose-400 rounded transition ml-1" title="Xóa liên kết này">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          `;
+          linksList.appendChild(row);
+        });
+      }
+
+      // Output box
+      const outBox = document.getElementById('drawerOutputBox');
+      const outContent = document.getElementById('drawerOutputContent');
+      if (node.last_output) {
+        outBox.classList.remove('hidden');
+        outContent.innerText = node.last_output;
+      } else {
+        outBox.classList.add('hidden');
+      }
+
+      lucide.createIcons();
+    }
+
+    function switchDrawerTab(tab) {
+      const tabConfig = document.getElementById('drawerTabConfig');
+      const tabTask = document.getElementById('drawerTabTask');
+      const tabLinks = document.getElementById('drawerTabLinks');
+      const btnConfig = document.getElementById('tabConfigBtn');
+      const btnTask = document.getElementById('tabTaskBtn');
+      const btnLinks = document.getElementById('tabLinksBtn');
+
+      tabConfig.classList.add('hidden');
+      tabTask.classList.add('hidden');
+      tabLinks.classList.add('hidden');
+
+      btnConfig.className = "flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition flex items-center justify-center space-x-1";
+      btnTask.className = "flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition flex items-center justify-center space-x-1";
+      btnLinks.className = "flex-1 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition flex items-center justify-center space-x-1";
+
+      if (tab === 'config') {
+        tabConfig.classList.remove('hidden');
+        btnConfig.className = "flex-1 py-1.5 text-xs font-semibold rounded-lg bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition flex items-center justify-center space-x-1";
+      } else if (tab === 'task') {
+        tabTask.classList.remove('hidden');
+        btnTask.className = "flex-1 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition flex items-center justify-center space-x-1";
+      } else if (tab === 'links') {
+        tabLinks.classList.remove('hidden');
+        btnLinks.className = "flex-1 py-1.5 text-xs font-semibold rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/40 transition flex items-center justify-center space-x-1";
+      }
+      lucide.createIcons();
+    }
+
+    async function saveAgentConfig() {
+      if (!selectedNodeId) return;
+      const config = {
+        name: document.getElementById('inputAgentName').value.trim(),
+        role: document.getElementById('selectAgentRole').value,
+        model: document.getElementById('selectAgentModel').value,
+        tag: document.getElementById('selectAgentTag').value,
+        system_prompt: document.getElementById('inputSystemPrompt').value.trim()
+      };
+
+      try {
+        const res = await fetch('/api/node/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ node_id: selectedNodeId, config: config })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          alert(`Đã cập nhật thông tin thành công cho Agent: ${config.name}!`);
+        }
+      } catch (err) {
+        console.error("Lỗi cập nhật cấu hình:", err);
+      }
+    }
+
+    function setSampleTask(text) {
+      document.getElementById('inputTaskPrompt').value = text;
+    }
+
+    async function dispatchAgentTask() {
+      if (!selectedNodeId) return;
+      const taskPrompt = document.getElementById('inputTaskPrompt').value.trim();
+      const targetNodeId = document.getElementById('selectHandoffTarget').value || null;
+
+      if (!taskPrompt) {
+        alert("Vui lòng nhập nội dung nhiệm vụ trước khi giao việc!");
+        return;
+      }
+
+      const btnText = document.getElementById('dispatchBtnText');
+      btnText.innerText = "Đang xử lý...";
+
+      try {
+        const res = await fetch('/api/node/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            node_id: selectedNodeId,
+            task_prompt: taskPrompt,
+            target_node_id: targetNodeId
+          })
+        });
+        const data = await res.json();
+        
+        const outBox = document.getElementById('drawerOutputBox');
+        const outContent = document.getElementById('drawerOutputContent');
+        outBox.classList.remove('hidden');
+        outContent.innerText = data.output;
+      } catch (err) {
+        console.error("Lỗi giao việc:", err);
+      } finally {
+        btnText.innerText = "Giao Việc & Kích Hoạt (Dispatch)";
+      }
+    }
+
+    // GEMINI ALL FLEET PRESET TRIGGER
+    async function triggerGeminiAll() {
+      try {
+        const res = await fetch('/api/pipeline/gemini-all', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'success') {
+          const btn = document.getElementById('geminiAllBtn');
+          btn.classList.add('ring-2', 'ring-cyan-300');
+          setTimeout(() => btn.classList.remove('ring-2', 'ring-cyan-300'), 1500);
+        }
+      } catch (err) {
+        console.error("Lỗi áp dụng Gemini All:", err);
+      }
+    }
+
+    // CONNECT ALL MESH TRIGGER
+    async function triggerConnectAll() {
+      try {
+        const res = await fetch('/api/pipeline/connect-all', { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'success') {
+          // Visual feedback
+          const btn = document.getElementById('connectAllBtn');
+          btn.classList.add('ring-2', 'ring-purple-400');
+          setTimeout(() => btn.classList.remove('ring-2', 'ring-purple-400'), 1500);
+        }
+      } catch (err) {
+        console.error("Lỗi kết nối toàn bộ mạng lưới:", err);
+      }
+    }
+
+    // CREATE QUICK LINK FROM DRAWER
+    async function createQuickLink() {
+      if (!selectedNodeId) return;
+      const targetId = document.getElementById('quickLinkTarget').value;
+      const label = document.getElementById('quickLinkLabel').value.trim() || 'assign task';
+
+      try {
+        const res = await fetch('/api/edge/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: selectedNodeId, target: targetId, label: label })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          const node = workflow.nodes.find(n => n.id === selectedNodeId);
+          if (node) populateDrawer(node);
+        }
+      } catch (err) {
+        console.error("Lỗi tạo liên kết:", err);
+      }
+    }
+
+    // DELETE EDGE
+    async function deleteEdge(edgeId) {
+      try {
+        await fetch('/api/edge/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ edge_id: edgeId })
+        });
+      } catch (err) {
+        console.error("Lỗi xóa liên kết:", err);
+      }
+    }
+
+    // ADD LINK MODAL
+    function openAddLinkModal() {
+      const srcSelect = document.getElementById('modalLinkSource');
+      const tgtSelect = document.getElementById('modalLinkTarget');
+      srcSelect.innerHTML = '';
+      tgtSelect.innerHTML = '';
+
+      workflow.nodes.forEach(n => {
+        const opt1 = document.createElement('option');
+        opt1.value = n.id;
+        opt1.innerText = `${n.name} (${n.role})`;
+        srcSelect.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = n.id;
+        opt2.innerText = `${n.name} (${n.role})`;
+        tgtSelect.appendChild(opt2);
+      });
+
+      if (workflow.nodes.length >= 2) {
+        tgtSelect.selectedIndex = 1;
+      }
+
+      document.getElementById('addLinkModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeAddLinkModal() {
+      document.getElementById('addLinkModal').classList.add('hidden');
+    }
+
+    async function submitAddLinkModal() {
+      const source = document.getElementById('modalLinkSource').value;
+      const target = document.getElementById('modalLinkTarget').value;
+      const label = document.getElementById('modalLinkLabel').value.trim() || 'assign task';
+
+      if (source === target) {
+        alert("Nguồn và đích không thể trùng nhau!");
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/edge/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source, target, label })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+          closeAddLinkModal();
+        }
+      } catch (err) {
+        console.error("Lỗi tạo liên kết:", err);
+      }
+    }
+
+    // Activity List Render
+    function renderActivities() {
+      const list = document.getElementById('activityList');
+      list.innerHTML = '';
+
+      const filtered = workflow.activities.filter(a => {
+        if (currentFilter === 'All') return true;
+        return a.status.toLowerCase() === currentFilter.toLowerCase();
+      });
+
+      document.getElementById('activityCountBadge').innerText = workflow.activities.length;
+
+      filtered.forEach(act => {
+        const cfg = ROLE_CONFIG[act.role] || ROLE_CONFIG.BUILDER;
+        const item = document.createElement('div');
+        item.className = 'p-3 bg-slate-900/90 hover:bg-slate-800/80 border border-panelBorder rounded-xl transition duration-150';
+
+        item.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-1.5">
+              <span class="w-2 h-2 rounded-full ${cfg.dot}"></span>
+              <span class="text-xs font-bold text-slate-200">${act.agent_name}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 font-mono">${act.timestamp}</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">${act.message}</p>
+          <div class="mt-2 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+            <span>${act.elapsed} duration</span>
+            <span class="text-slate-400">${act.tokens ? act.tokens + ' tkns' : ''}</span>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function filterActivities(tab) {
+      currentFilter = tab;
+      document.querySelectorAll('.act-filter').forEach(b => {
+        if (b.innerText === tab) {
+          b.className = 'act-filter px-2.5 py-1 rounded-md text-slate-100 bg-slate-800 transition font-bold';
+        } else {
+          b.className = 'act-filter px-2.5 py-1 rounded-md hover:text-slate-200 text-slate-400 transition';
+        }
+      });
+      renderActivities();
+    }
+
+    function clearActivities() {
+      workflow.activities = [];
+      renderActivities();
+    }
+
+    async function toggleRunPipeline() {
+      try {
+        await fetch('/api/pipeline/start', { method: 'POST' });
+      } catch (err) {
+        console.error("Failed to start pipeline:", err);
+      }
+    }
+
+    async function togglePausePipeline() {
+      try {
+        const res = await fetch('/api/pipeline/pause', { method: 'POST' });
+        const data = await res.json();
+        const btn = document.getElementById('pauseBtn');
+        if (data.is_paused) {
+          btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5"></i><span>Resume</span>`;
+          btn.className = "flex items-center space-x-1.5 bg-amber-500/20 border border-amber-500/50 text-amber-300 px-2.5 py-1.5 rounded-lg text-xs font-medium transition";
+        } else {
+          btn.innerHTML = `<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>Pause</span>`;
+          btn.className = "flex items-center space-x-1.5 bg-slate-800/80 hover:bg-slate-700/80 border border-panelBorder px-2.5 py-1.5 rounded-lg text-xs font-medium text-amber-400 transition";
+        }
+        lucide.createIcons();
+      } catch (err) {
+        console.error("Failed to pause pipeline:", err);
+      }
+    }
+
+    function promptAddAgent() {
+      const name = prompt("Nhập tên Agent mới (ví dụ: Security Auditor, Data Scientist):", "Security Auditor");
+      if (!name) return;
+      const id = name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+      workflow.nodes.push({
+        id: id,
+        name: name,
+        role: "CHECKER",
+        model: "Claude 3.5 Sonnet",
+        status: "IDLE",
+        tag: "REACT",
+        is_live: true,
+        x: 300,
+        y: 300,
+        tokens_used: 0,
+        elapsed_time: 0
+      });
+      renderCanvas();
+    }
+
+    function zoomCanvas(delta) {
+      zoomLevel = Math.max(0.4, Math.min(2.0, zoomLevel + delta));
+      applyCanvasTransform();
+    }
+
+    function resetZoom() {
+      zoomLevel = 1.0;
+      panOffset = { x: 0, y: 0 };
+      applyCanvasTransform();
+    }
+
+    function applyCanvasTransform() {
+      const viewport = document.getElementById('canvasViewport');
+      if (viewport) {
+        viewport.style.transform = `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`;
+      }
+      const zoomDisp = document.getElementById('zoomDisplay');
+      if (zoomDisp) {
+        zoomDisp.innerText = `${Math.round(zoomLevel * 100)}%`;
+      }
+    }
+
+    // Canvas Background Drag to Pan View & Wheel Zoom
+    let isPanning = false;
+    let panStartX = 0, panStartY = 0;
+
+    function initCanvasPanAndZoom() {
+      const canvas = document.getElementById('canvasContainer');
+      if (!canvas) return;
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.target.closest('#nodesContainer > div') || e.target.closest('#agentDrawer') || e.target.closest('button')) return;
+        isPanning = true;
+        panStartX = e.clientX - panOffset.x;
+        panStartY = e.clientY - panOffset.y;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanning) return;
+        panOffset.x = e.clientX - panStartX;
+        panOffset.y = e.clientY - panStartY;
+        applyCanvasTransform();
+      });
+
+      window.addEventListener('mouseup', () => {
+        isPanning = false;
+      });
+
+      // Mouse wheel zoom
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.08 : -0.08;
+        zoomCanvas(delta);
+      }, { passive: false });
+    }
+
+    function toggleActivitySidebar() {
+      const sidebar = document.getElementById('activitySidebar');
+      if (sidebar) {
+        sidebar.classList.toggle('hidden');
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+      } else {
+        if (document.exitFullscreen) document.exitFullscreen();
+      }
+    }
+
+    window.onload = () => {
+      lucide.createIcons();
+      fetch('/api/state')
+        .then(r => r.json())
+        .then(data => {
+          workflow = data;
+          renderCanvas();
+          renderActivities();
+        })
+        .catch(err => console.error("Lỗi nạp trạng thái ban đầu:", err));
+      connectWS();
+      initCanvasPanAndZoom();
+    };
+  </script>
+</body>
+</html>
