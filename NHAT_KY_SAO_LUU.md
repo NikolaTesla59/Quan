@@ -4,6 +4,35 @@ Nhật ký ghi lại toàn bộ hoạt động kiểm tra, rà soát bảo mật
 
 ---
 
+## 📅 Phiên Sao Lưu: 2026-11-26 18:04:00 (GMT+7)
+
+- **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)
+- **Tài khoản xác thực**: `NikolaTesla59` (Quân)
+- **Phương thức xác thực**: GitHub Personal Access Token (PAT) cấu hình qua biến môi trường (`$env:GITHUB_TOKEN`)
+- **Trạng thái**: ✅ Hoàn thành đồng bộ an toàn (Success)
+- **Hành động**: Tự động rà soát toàn bộ thư mục dự án & nghiên cứu từ sau phiên 25/11/2026, kiểm toán bảo mật 0 bí mật lộ lọt, commit và đồng bộ an toàn lên nhánh `main`
+
+### 📊 Thống Kê Dữ Liệu Đồng Bộ
+
+| Phân Loại | Tên Thư Mục / Chủ Đề | Số Tệp | Dung Lượng | Trạng Thái / Thay Đổi Chi Tiết |
+| :--- | :--- | :---: | :---: | :--- |
+| **Nghiên Cứu (CẬP NHẬT LỚN)** | `Nghien_Cuu/Du_An_Nha_Khoa_Pakse` | 144 | 39.54 MB | **BỔ SUNG BỘ HỒ SƠ 3D & MÔ HÌNH TƯƠNG TÁC PHIÊN BẢN 24-11 (+78 tệp, +21.74 MB)**: Đồng bộ thư mục `Thiet_Ke_3D_HaNoi_Lao_24_11/` (66 tệp: 46 ảnh bản vẽ `ban_ve_3d/` ~17.99 MB, 5 bảng tiếp xúc 3x3 `collages/` ~1.78 MB, bộ mã nguồn module Three.js V3 `model_v3/` 8 tệp ~0.16 MB, nguyên mẫu `model_24_11_proto/` 6 tệp ~0.13 MB, và `README.md`) cùng gói trình chiếu WebGL ngoại tuyến & xuất CAD đa nền tảng (`06_Xem_Mo_Hinh_3D_Truc_Tiep.html` + `06_MO_HINH_3D_24_11/` gồm 12 tệp ~1.67 MB: `index.html`, `HUONG_DAN_MO_MO_HINH_3D.txt`, `.dxf`, `.obj`, `.mtl`, `_blender.py`, `libs/`) |
+| **Dự Án** | `Du_An/Vietstock_Screener` | 13 | 1.09 MB | **CẬP NHẬT DỮ LIỆU ĐỊNH GIÁ & BỘ LỌC PRO (26/11/2026)**: Đồng bộ phiên bản mới `Bo_Loc_Co_Phieu_Vietstock_Khung_Tieu_Chi_PRO.xlsx` (227.87 KB, 626 mã đánh giá toàn thị trường & 326 mã chọn lọc tinh hoa cập nhật lúc 18:00 ngày 26/11/2026) |
+| **Dự Án** | `Du_An/*` (11 module khác) | 143 | 1.11 MB | **KHÔNG CÓ THAY ĐỔI MỚI**: `Agent_Flow`, `System_Maintenance`, `Local_AI_Node_Snapdragon`, `Unified_AI_Command_Center`, `Quant_Finance_Framework`, `Pakse_Dental_Framework`, `PDF_to_YouTube_Studio`, `NhaKhoa_LaoViet_Pakse`, `Video_AI_Tools`, `Doc2Slide_App`, `LLM_Orchestrator` giữ nguyên trạng thái đã kiểm toán |
+| **Nghiên Cứu** | `Nghien_Cuu/*` (10 phân hệ khác) | 161 | 24.90 MB | **KHÔNG CÓ THAY ĐỔI MỚI**: 10 phân hệ nghiên cứu còn lại giữ nguyên trạng thái đã kiểm toán từ các phiên trước |
+| **Hệ Thống** | `README.md`, `NHAT_KY_SAO_LUU.md`, `.gitignore` | 3 | 0.09 MB | Cập nhật cấu trúc dự án 3D Pakse 24-11 trong `README.md` và ghi nhận nhật ký kiểm toán an toàn phiên ngày 26/11/2026 |
+| **TỔNG CỘNG** | **23 Module & Thư Mục** | **464 tệp** | **66.74 MB** | **Kiểm toán sạch 100%, 0 bí mật lộ lọt, đáp ứng chuẩn bảo mật Git & GitHub** |
+
+### 🔒 Kiểm Soát An Toàn & Bảo Mật (Safety & Sanitization Audit)
+1. **Bảo mật Bí mật, Mật khẩu & Token (Sanitization Audit)**:
+   - Đã quét tự động toàn bộ 464 tệp trong kho lưu trữ: 0 khóa API cứng, 0 token nhạy cảm (`ghp_`, `github_pat_`, `sk-`, `AIzaSy`), 0 private key, 0 tệp `.env` thực tế.
+   - Token GitHub khi đẩy dữ liệu được truyền an toàn qua tiến trình xác thực từ biến môi trường `$env:GITHUB_TOKEN`, tuyệt đối không lưu cứng vào `.git/config`, mã nguồn hay hiển thị trong nhật ký.
+2. **Loại trừ rác & Tối ưu hiệu năng**:
+   - Loại trừ hoàn toàn tệp PDF gốc vượt ngưỡng 100 MB của GitHub (`hstk 3D nk HA NOI LAO 24-11.pdf` ~121.4 MB, được số hóa tối ưu sang 46 ảnh độ nét cao + 5 collages + mô hình 3D tương tác), cùng `venv/`, `__pycache__/`, `node_modules/`, file tạm MS Office `~$*` và các tệp đánh dấu trạng thái tạm thời (`*.done`, `*_output.txt`).
+   - Dung lượng toàn bộ kho lưu trữ **66.74 MB** (464 tệp), tệp lớn nhất **3.40 MB** (`Kinh_te_hoc_he_thong_HOAN_CHINH_FINAL.pdf`), hoàn toàn đáp ứng ngưỡng khuyến nghị của GitHub (<100 MB).
+
+---
+
 ## 📅 Phiên Sao Lưu: 2026-11-25 18:04:00 (GMT+7)
 
 - **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)

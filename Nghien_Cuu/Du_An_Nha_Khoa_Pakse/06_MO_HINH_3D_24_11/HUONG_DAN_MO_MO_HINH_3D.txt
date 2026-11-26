@@ -1,0 +1,59 @@
+========================================================================================
+HƯỚNG DẪN MỞ VÀ XEM MÔ HÌNH 3D DỰ ÁN NHA KHOA HÀ NỘI - LÀO (PAKSE 24-11)
+========================================================================================
+
+Thư mục dự án: C:\Users\Admin\Desktop\DU_AN_NHA_KHOA_PAKSE\06_MO_HINH_3D_24_11\
+
+Bạn có thể mở mô hình 3D này bằng 4 CÁCH CỰC KỲ DỄ DÀNG:
+
+----------------------------------------------------------------------------------------
+CÁCH 1: MỞ TRỰC TIẾP TRÊN TRÌNH DUYỆT (CHỈ CẦN 1 CÚ ĐÚP CHUỘT - KHUYÊN DÙNG NHẤT)
+----------------------------------------------------------------------------------------
+- File: 06_Xem_Mo_Hinh_3D_Truc_Tiep.html (ở thư mục gốc) 
+  hoặc file: index.html (trong thư mục 06_MO_HINH_3D_24_11)
+- Cách mở: Nhấp đúp chuột vào file để mở bằng Chrome, Cốc Cốc hoặc Microsoft Edge.
+- Tính năng: 
+  + Xoay 360 độ, zoom to nhỏ bằng chuột.
+  + Nút bấm chuyển xem: Toàn nhà 2 Tầng | Chỉ Tầng 1 | Chỉ Tầng 2 | Tách sàn 3D.
+  + Click vào các quả cầu ghim trên phòng để xem chi tiết danh mục thiết bị và diện tích.
+  + Nút chụp ảnh HD và nút tải file 3D.
+
+----------------------------------------------------------------------------------------
+CÁCH 2: MỞ BẰNG AUTOCAD (HOẶC PHẦN MỀM CAD BẤT KỲ)
+----------------------------------------------------------------------------------------
+- File: nha_khoa_pakse_24_11.dxf
+- Cách mở:
+  1. Mở phần mềm AutoCAD.
+  2. Bấm File -> Open (hoặc gõ lệnh OPEN).
+  3. Ở ô 'Files of type', chọn 'DXF (*.dxf)'.
+  4. Chọn file 'nha_khoa_pakse_24_11.dxf' và bấm Open.
+  (Hoặc kéo thả trực tiếp file này thả vào cửa sổ AutoCAD đang mở).
+- Các Layer đã được phân tách rõ ràng theo chuẩn CAD:
+  + TUONG_WALLS: Tường bao và tường ngăn
+  + VACH_KINH_GLASS: Vách kính phòng khám và mặt tiền
+  + GHE_NHA_KHOA_DENTAL: Ghế điều trị nha khoa
+  + GIUONG_SPA: Giường massage spa và ghế thẩm mỹ
+  + QUAY_LE_TAN_MARBLE: Quầy lễ tân đá vân mây
+  + SOFA_TIEP_KHACH: Sofa và bàn ghế sảnh chờ
+  + VACH_CONG_TRANG_TRI: Vách vòm cong màu kem ấm (bản 24-11)
+  + THIET_BI_Y_TE_EQUIP: Máy chụp CT Cone Beam, tủ tiệt trùng
+  + SAN_FLOOR_T1, SAN_FLOOR_T2: Mặt sàn 2 tầng
+
+* MẸO: Nếu máy chưa cài AutoCAD, bạn có thể xem online miễn phí 100% bằng cách:
+  Vào web chính thức của Autodesk: https://viewer.autodesk.com/ -> Kéo file .dxf thả vào là xem được ngay!
+
+----------------------------------------------------------------------------------------
+CÁCH 3: MỞ BẰNG ỨNG DỤNG "3D VIEWER" (CÓ SẴN TRÊN WINDOWS 10 & 11)
+----------------------------------------------------------------------------------------
+- File: nha_khoa_pakse_24_11.obj
+- Cách mở:
+  Nhấp chuột phải vào file 'nha_khoa_pakse_24_11.obj' -> Chọn 'Open with' (Mở bằng) -> Chọn '3D Viewer' (Xem 3D).
+  Ứng dụng mặc định của Windows sẽ mở mô hình 3D lên ngay lập tức để bạn xoay và ngắm nhìn.
+
+----------------------------------------------------------------------------------------
+CÁCH 4: MỞ TRONG SKETCHUP, 3DS MAX HOẶC BLENDER
+----------------------------------------------------------------------------------------
+- SketchUp / 3ds Max: File -> Import -> Chọn file 'nha_khoa_pakse_24_11.obj' hoặc '.dxf'.
+- Blender: 
+  Mở Blender -> Tab Scripting -> Mở file 'nha_khoa_pakse_blender.py' -> Bấm Run Script.
+========================================================================================
