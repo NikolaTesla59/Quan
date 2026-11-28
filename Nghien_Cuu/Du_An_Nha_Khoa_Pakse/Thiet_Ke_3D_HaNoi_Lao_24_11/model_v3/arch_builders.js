@@ -28,6 +28,39 @@ function addBox(parent, x1, y1, z1, x2, y2, z2, mat, castShadow = true) {
     return mesh;
 }
 
+// Structural Wall with True Punched Window/Door Cutouts & Dark Slate Top Cut Cap (Matches P01, P21!)
+function addWallWithOpenings(parent, axis, f1, f2, yBase, wallH, spanMin, spanMax, holes, wallMat, MAT) {
+    const sorted = [...holes].sort((a, b) => (a.c - a.w / 2) - (b.c - b.w / 2));
+    let cursor = spanMin;
+
+    function seg(sA, sB, yA, yB, addCap) {
+        if (sB - sA < 0.01 || yB - yA < 0.01) return;
+        const yTop = yBase + wallH;
+        if (axis === 'x') {
+            addBox(parent, sA, yA, f1, sB, yB, f2, wallMat);
+            if (addCap) addBox(parent, sA, yTop - 0.012, f1 - 0.002, sB, yTop + 0.004, f2 + 0.002, MAT.wallCutCap, false);
+        } else {
+            addBox(parent, f1, yA, sA, f2, yB, sB, wallMat);
+            if (addCap) addBox(parent, f1 - 0.002, yTop - 0.012, sA, f2 + 0.002, yTop + 0.004, sB, MAT.wallCutCap, false);
+        }
+    }
+
+    sorted.forEach(h => {
+        const s1 = h.c - h.w / 2;
+        const s2 = h.c + h.w / 2;
+        seg(cursor, s1, yBase, yBase + wallH, true);
+        if (h.y1 > 0.02) seg(s1, s2, yBase, yBase + h.y1, false);
+        if (h.y2 < wallH - 0.02) seg(s1, s2, yBase + h.y2, yBase + wallH, true);
+        cursor = s2;
+    });
+    seg(cursor, spanMax, yBase, yBase + wallH, true);
+}
+
+// Add Architectural Slate Cut-Caps onto Solid Room-Height Walls
+function addWallCutCap(parent, x1, z1, x2, z2, yTop, MAT) {
+    addBox(parent, x1, yTop - 0.012, z1, x2, yTop + 0.004, z2, MAT.wallCutCap, false);
+}
+
 function addBeveledBox(parent, cx, cy, cz, w, h, d, r, mat, bevel = 0.015) {
     const shape = roundedRectShape(w, d, r);
     const geom = new THREE.ExtrudeGeometry(shape, {
@@ -111,10 +144,15 @@ function buildCofferedCeiling(ceilingGroup, x1, z1, x2, z2, yBottom, coffers, do
         const tube = new THREE.Mesh(new THREE.TubeGeometry(loopCurve, 64, 0.024, 6, true), tubeMat);
         ceilingGroup.add(tube);
 
-        // Optional Center Disc Light or Fan Placeholder
+        // Optional Center Disc Light with Subtle Ceiling Pool Halo
         if (c.centerDisc) {
-            addCyl(ceilingGroup, c.cx, coveY - 0.015, c.cz, c.centerDiscR || 0.24, c.centerDiscR || 0.24, 0.025, MAT.downlightLED, 24, false);
-            addCyl(ceilingGroup, c.cx, coveY - 0.01, c.cz, (c.centerDiscR || 0.24) + 0.03, (c.centerDiscR || 0.24) + 0.03, 0.02, MAT.gold, 24, false);
+            const dr = c.centerDiscR || 0.24;
+            addCyl(ceilingGroup, c.cx, coveY - 0.015, c.cz, dr, dr, 0.025, MAT.downlightLED, 24, false);
+            addCyl(ceilingGroup, c.cx, coveY - 0.01, c.cz, dr + 0.03, dr + 0.03, 0.02, MAT.gold, 24, false);
+            const discHalo = new THREE.Mesh(new THREE.PlaneGeometry(dr * 4.5, dr * 4.5), MAT.lightHalo);
+            discHalo.rotation.x = Math.PI / 2;
+            discHalo.position.set(c.cx, coveY - 0.022, c.cz);
+            ceilingGroup.add(discHalo);
         }
         if (c.isSky) {
             // Gold trim around sky panel
@@ -124,11 +162,15 @@ function buildCofferedCeiling(ceilingGroup, x1, z1, x2, z2, yBottom, coffers, do
         }
     });
 
-    // Recessed Round Downlights
+    // Recessed Round Downlights + Soft Radial Light Pools
     downlights.forEach(pt => {
         const [dx, dz] = pt;
         addCyl(ceilingGroup, dx, yBottom - 0.008, dz, 0.095, 0.095, 0.014, MAT.dentalWhite, 16, false);
         addCyl(ceilingGroup, dx, yBottom - 0.011, dz, 0.068, 0.068, 0.010, MAT.downlightLED, 16, false);
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), MAT.lightHalo);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(dx, yBottom - 0.016, dz);
+        ceilingGroup.add(halo);
     });
 }
 
@@ -139,25 +181,48 @@ function addFlushLEDLoop(ceilingGroup, cx, y, cz, w, d, r, mat) {
     ceilingGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.028, 8, true), mat));
 }
 
-// Curved Glass Partition Wall + Gold U-Channels + Privacy Frosting (P02, P06, P08)
+// Soft Floor Contact Shadow Decal Helper
+function addContactShadow(parent, cx, floorY, cz, w, d, MAT) {
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT.contactShadow);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(cx, floorY + 0.004, cz);
+    parent.add(plane);
+    return plane;
+}
+
+// Curved Glass Partition Wall + Gold U-Channels (100% Aligned Parametric Arc!)
 function addCurvedGlassWall(parent, cx, yBase, cz, radius, height, startAngle, endAngle, MAT) {
-    const arcLen = Math.abs(endAngle - startAngle);
-    const geom = new THREE.CylinderGeometry(radius, radius, height, 24, 1, true, startAngle, arcLen);
+    // Parametric angles where angle=0 is +X, +PI/2 is +Z, PI is -X, 1.5*PI is -Z
+    const segs = 24;
+    const glassPts = [];
+    for (let i = 0; i <= segs; i++) {
+        const a = startAngle + (endAngle - startAngle) * (i / segs);
+        glassPts.push(new THREE.Vector3(cx + Math.cos(a) * radius, yBase + height / 2, cz + Math.sin(a) * radius));
+    }
+    // Build curved glass strip via extruded arc band so angle math matches 100% identically!
+    const arcShape = new THREE.Shape();
+    const ccw = endAngle < startAngle;
+    // Remember rotateX(-PI/2) flips Y -> -Z, so negate angle for 2D Shape!
+    arcShape.absarc(0, 0, radius + 0.009, -startAngle, -endAngle, !ccw);
+    arcShape.absarc(0, 0, radius - 0.009, -endAngle, -startAngle, ccw);
+    arcShape.closePath();
+    const gGeom = new THREE.ExtrudeGeometry(arcShape, { depth: height - 0.06, bevelEnabled: false, curveSegments: 24 });
+    gGeom.rotateX(-Math.PI / 2);
     const glassMat = MAT.glassClear.clone();
     glassMat.side = THREE.DoubleSide;
-    const mesh = new THREE.Mesh(geom, glassMat);
-    mesh.position.set(cx, yBase + height / 2, cz);
+    const mesh = new THREE.Mesh(gGeom, glassMat);
+    mesh.position.set(cx, yBase + 0.03, cz);
     parent.add(mesh);
 
-    // Top & Bottom Gold Metal Tracks along Curve
-    [yBase + 0.025, yBase + height - 0.025].forEach(ty => {
-        const trackGeom = new THREE.TorusGeometry(radius, 0.028, 8, 24, arcLen);
-        trackGeom.rotateX(Math.PI / 2);
-        // Align CylinderGeometry angle convention to TorusGeometry
-        const track = new THREE.Mesh(trackGeom, MAT.gold);
-        track.position.set(cx, ty, cz);
-        track.rotation.y = -endAngle + Math.PI / 2;
-        parent.add(track);
+    // Identical top & bottom gold aluminum U-channels using same parametric arc points!
+    [yBase + 0.022, yBase + height - 0.022].forEach(ty => {
+        const trackPts = [];
+        for (let i = 0; i <= segs; i++) {
+            const a = startAngle + (endAngle - startAngle) * (i / segs);
+            trackPts.push(new THREE.Vector3(cx + Math.cos(a) * radius, ty, cz + Math.sin(a) * radius));
+        }
+        const curve = new THREE.CatmullRomCurve3(trackPts, false);
+        parent.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.025, 8, false), MAT.gold));
     });
 }
 
@@ -214,16 +279,20 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
     frameGroup.rotation.y = rotY;
     parent.add(frameGroup);
 
-    // Optional Hanging / Overhead Sign Plaque
+    // Solid 3cm Overhead Door Signage Plaque (Flush Front & Back Decals, zero floating gap!)
     if (cfg.sign) {
         const signMat = MAT.makeSignMat(cfg.sign);
-        const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.24), signMat);
-        signMesh.position.set(0, h + 0.24, 0.08);
-        frameGroup.add(signMesh);
-        const signBack = signMesh.clone();
+        const plaqueG = new THREE.Group();
+        plaqueG.position.set(0, h + 0.20, 0);
+        addBox(plaqueG, -0.49, -0.115, -0.016, 0.49, 0.115, 0.016, MAT.gold, false);
+        const signFront = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.22), signMat);
+        signFront.position.z = 0.019;
+        plaqueG.add(signFront);
+        const signBack = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.22), signMat);
         signBack.rotation.y = Math.PI;
-        signBack.position.z = -0.08;
-        frameGroup.add(signBack);
+        signBack.position.z = -0.019;
+        plaqueG.add(signBack);
+        frameGroup.add(plaqueG);
     }
 
     // Pivot Group placed at Hinge Edge for Swing, or Center for Sliding
@@ -286,22 +355,34 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
         addBox(leaf, -w / 2, h - 0.14, -0.025, w / 2, h, 0.025, MAT.darkWalnut);
         addBox(leaf, handleX - 0.06, 0.98, -0.05, handleX + 0.02, 1.02, 0.05, MAT.chrome, false);
     } else if (cfg.style === 'lead-sliding') {
-        // Brushed Steel Lead-Lined X-Ray Door (P18, P19)
+        // Brushed Steel Lead-Lined X-Ray Door with Dual Vision Panes & Trefoil Sticker (P18, P19)
         hitMesh = addBox(leaf, -w / 2, 0.01, -0.03, w / 2, h, 0.03, MAT.stainlessLead);
+        // Perimeter stainless border frame
+        addBox(leaf, -w / 2, 0, -0.036, -w / 2 + 0.04, h, 0.036, MAT.chrome, false);
+        addBox(leaf, w / 2 - 0.04, 0, -0.036, w / 2, h, 0.036, MAT.chrome, false);
         // Top sliding rail
         addBox(frameGroup, -w * 0.6, h + 0.02, -0.05, w * 1.4, h + 0.09, 0.05, MAT.chrome, false);
-        // Lead glass vision window
-        addBox(leaf, -0.15, 1.25, -0.035, 0.15, 1.55, 0.035, MAT.glassClear, false);
-        // Yellow radiation trefoil sticker
-        const trefoilMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-        addBox(leaf, -0.14, 1.62, -0.034, 0.14, 1.88, 0.034, trefoilMat, false);
-        // Gold vertical handle
-        addCyl(leaf, handleX, 0.85, 0.055, 0.016, 0.016, 0.45, MAT.gold, 10, false);
-        // Red Warning Light above frame
-        addCyl(frameGroup, 0, h + 0.42, -0.08, 0.045, 0.045, 0.08, MAT.redBeacon, 12, false);
+        // Upper Warning Sticker (Yellow Trefoil X-RAY) + Lower Lead Vision Viewport (P18)
+        const stickerF = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), MAT.xraySticker);
+        stickerF.position.set(0, 1.72, 0.034);
+        leaf.add(stickerF);
+        const stickerB = stickerF.clone();
+        stickerB.rotation.y = Math.PI;
+        stickerB.position.z = -0.034;
+        leaf.add(stickerB);
+        addBox(leaf, -0.13, 1.24, -0.038, 0.13, 1.52, 0.038, MAT.glassClear, false);
+        addBox(leaf, -0.15, 1.22, -0.034, 0.15, 1.54, 0.034, MAT.chrome, false);
+        // Tall vertical gold grab handles both sides
+        [-0.055, 0.055].forEach(hz => {
+            addCyl(leaf, handleX, 0.78, hz, 0.016, 0.016, 0.56, MAT.gold, 10, false);
+        });
+        // Red Warning Beacon Light above frame
+        addBox(frameGroup, -0.05, h + 0.36, -0.09, 0.05, h + 0.41, -0.03, MAT.dentalWhite, false);
+        addCyl(frameGroup, 0, h + 0.41, -0.06, 0.038, 0.045, 0.075, MAT.redBeacon, 14, false);
     }
 
-    // Make ALL sub-meshes inside leaf clickable for opening/closing!
+    // Store flat integer doorIdx in userData (prevents circular JSON/clone errors during OBJ/GLTF export)
+    const doorIdx = interactiveDoors.length;
     const doorObj = {
         pivot,
         mode: cfg.mode || 'swing',
@@ -316,7 +397,7 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
 
     leaf.traverse(child => {
         if (child.isMesh) {
-            child.userData = { isDoor: true, doorRef: doorObj };
+            child.userData = { isDoor: true, doorIdx: doorIdx };
             doorObj.meshes.push(child);
         }
     });
@@ -324,34 +405,42 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
     return doorObj;
 }
 
-// Multi-pane White Painted Casement Window (P31, P35, P38, P44, P45)
+// Multi-pane Architectural Glazed Casement Window with Dark Rubber Gasket, Champagne Stone Sill & Sky-Reflective Glass (P31, P35, P38, P44, P45)
 function addWhiteCasementWindow(parent, cx, yBottom, cz, width, height, rotY, panesX = 2, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, yBottom, cz);
     g.rotation.y = rotY;
 
-    // Outer white frame & sill
-    addBox(g, -width / 2 - 0.06, -0.04, -0.13, width / 2 + 0.06, 0.04, 0.13, MAT.whiteWood);
-    addBox(g, -width / 2 - 0.04, height - 0.04, -0.11, width / 2 + 0.04, height + 0.04, 0.11, MAT.whiteWood);
-    addBox(g, -width / 2 - 0.04, 0, -0.11, -width / 2 + 0.04, height, 0.11, MAT.whiteWood);
-    addBox(g, width / 2 - 0.04, 0, -0.11, width / 2 + 0.04, height, 0.11, MAT.whiteWood);
+    // Outer Champagne-Stone Casing Frame & Deep Window Sill (Clearly separated from wall!)
+    addBox(g, -width / 2 - 0.06, -0.045, -0.14, width / 2 + 0.06, 0.035, 0.14, MAT.windowFrame);
+    addBox(g, -width / 2 - 0.04, height - 0.035, -0.12, width / 2 + 0.04, height + 0.04, 0.12, MAT.windowFrame);
+    addBox(g, -width / 2 - 0.045, 0, -0.12, -width / 2 + 0.035, height, 0.12, MAT.windowFrame);
+    addBox(g, width / 2 - 0.035, 0, -0.12, width / 2 + 0.045, height, 0.12, MAT.windowFrame);
 
-    // Glass sheet
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, height - 0.08, 0.015), MAT.glassClear);
+    // Thin dark EPDM glazing gasket seal around perimeter (Creates crisp shadow outline around glass)
+    addBox(g, -width / 2 + 0.032, 0.032, -0.03, width / 2 - 0.032, 0.052, 0.03, MAT.windowGasket, false);
+    addBox(g, -width / 2 + 0.032, height - 0.052, -0.03, width / 2 - 0.032, height - 0.032, 0.03, MAT.windowGasket, false);
+    addBox(g, -width / 2 + 0.032, 0.032, -0.03, -width / 2 + 0.052, height - 0.032, 0.03, MAT.windowGasket, false);
+    addBox(g, width / 2 - 0.052, 0.032, -0.03, width / 2 - 0.032, height - 0.032, 0.03, MAT.windowGasket, false);
+
+    // Transparent Sky-Blue Tinted Reflective Architectural Glass Sheet
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.09, height - 0.09, 0.014), MAT.windowGlass);
     glass.position.y = height / 2;
     g.add(glass);
 
-    // Vertical & horizontal mullions splitting each bay into 2x3 panes
+    // Crisp Inner Painted Mullions splitting each bay into 2x3 panes + Silver Handle
     const totalCols = panesX * 2;
     for (let i = 1; i < totalCols; i++) {
         const px = -width / 2 + (i * width) / totalCols;
-        const thick = (i % 2 === 0) ? 0.032 : 0.016;
-        addBox(g, px - thick, 0.04, -0.025, px + thick, height - 0.04, 0.025, MAT.whiteWood, false);
+        const thick = (i % 2 === 0) ? 0.030 : 0.015;
+        addBox(g, px - thick, 0.04, -0.024, px + thick, height - 0.04, 0.024, MAT.windowMullion, false);
     }
     [0.33, 0.66].forEach(f => {
         const py = f * height;
-        addBox(g, -width / 2 + 0.04, py - 0.016, -0.025, width / 2 - 0.04, py + 0.016, 0.025, MAT.whiteWood, false);
+        addBox(g, -width / 2 + 0.04, py - 0.015, -0.024, width / 2 - 0.04, py + 0.015, 0.024, MAT.windowMullion, false);
     });
+    // Tiny chrome casement lock lever on center mullion
+    addBox(g, -0.015, height * 0.42, 0.025, 0.015, height * 0.50, 0.042, MAT.chrome, false);
 
     parent.add(g);
     return g;
@@ -375,13 +464,27 @@ function addArchWallNiche(parent, cx, yBottom, cz, width, height, depth, rotY, f
     s.closePath();
 
     const archGeom = new THREE.ExtrudeGeometry(s, { depth: depth, bevelEnabled: false, curveSegments: 16 });
-    const archMesh = new THREE.Mesh(archGeom, fillMat);
+    const baseMat = (fillMat === MAT.worldMapWall) ? MAT.wallArchTan : fillMat;
+    const archMesh = new THREE.Mesh(archGeom, baseMat);
     g.add(archMesh);
 
+    if (fillMat === MAT.worldMapWall) {
+        const mapPlane = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.14, height - 0.32), MAT.worldMapWall);
+        mapPlane.position.set(0, height * 0.46, depth + 0.004);
+        g.add(mapPlane);
+    }
+
     if (ledMat) {
-        const pts = s.getPoints(32).map(p => new THREE.Vector3(p.x, p.y, depth + 0.008));
+        const archPath = new THREE.Path();
+        archPath.moveTo(-hw, 0.02);
+        archPath.lineTo(-hw, height - r);
+        archPath.quadraticCurveTo(-hw, height, -hw + r, height);
+        archPath.lineTo(hw - r, height);
+        archPath.quadraticCurveTo(hw, height, hw, height - r);
+        archPath.lineTo(hw, 0.02);
+        const pts = archPath.getPoints(44).map(p => new THREE.Vector3(p.x, p.y, depth + 0.008));
         const curve = new THREE.CatmullRomCurve3(pts, false);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.016, 6, false), ledMat));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 56, 0.015, 6, false), ledMat));
     }
 
     parent.add(g);

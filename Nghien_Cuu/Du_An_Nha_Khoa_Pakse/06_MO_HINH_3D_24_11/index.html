@@ -2,17 +2,29 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta property="og:title" content="Mô Hình 3D Nha Khoa Quốc Tế Hà Nội - Lào (Pakse 24-11)">
+    <meta property="og:description" content="Tham quan trực tiếp kiến trúc 3D 2 tầng, 12 khu chức năng và đóng mở 17 cánh cửa tương tác trên PC & Điện thoại.">
     <title>Mô Hình 3D Phục Dựng Chuẩn 24-11: Nha Khoa Quốc Tế Hà Nội - Lào (Pakse)</title>
     <script src="libs/three.min.js"></script>
     <script src="libs/OrbitControls.js"></script>
     <script src="libs/OBJExporter.js"></script>
     <script src="libs/GLTFExporter.js"></script>
+    <script src="libs/SimplexNoise.js"></script>
+    <script src="libs/CopyShader.js"></script>
+    <script src="libs/LuminosityHighPassShader.js"></script>
+    <script src="libs/FXAAShader.js"></script>
+    <script src="libs/SSAOShader.js"></script>
+    <script src="libs/EffectComposer.js"></script>
+    <script src="libs/RenderPass.js"></script>
+    <script src="libs/ShaderPass.js"></script>
+    <script src="libs/UnrealBloomPass.js"></script>
+    <script src="libs/SSAOPass.js"></script>
     <script src="libs/lucide.min.js"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body { overflow: hidden; background: #0b1120; color: #f1f5f9; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; }
-        #canvas3d { width: 100vw; height: 100vh; display: block; }
+        #canvas3d { width: 100vw; height: 100vh; display: block; touch-action: none; }
 
         .glass-panel {
             background: rgba(15, 23, 42, 0.86);
@@ -112,7 +124,23 @@
         }
         .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-        @media (max-width: 768px) { .nav-sidebar { display: none; } }
+        .mobile-only { display: none; }
+        @media (max-width: 768px) {
+            .mobile-only { display: inline-flex; }
+            .top-header { top: 8px; left: 8px; right: 8px; gap: 6px; }
+            .brand-card { padding: 6px 10px; border-radius: 12px; width: 100%; }
+            .brand-icon { width: 30px; height: 30px; border-radius: 8px; }
+            .brand-title { font-size: 11.5px; line-height: 1.2; }
+            .brand-sub { display: none; }
+            .toolbar { max-width: calc(100vw - 16px); overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding: 4px; border-radius: 12px; }
+            .toolbar::-webkit-scrollbar { display: none; }
+            .btn { padding: 6px 9px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }
+            .nav-sidebar { left: 8px; top: 104px; width: 220px; max-height: calc(100vh - 180px); transform: translateX(-250px); transition: transform 0.24s ease; z-index: 28; }
+            .nav-sidebar.mobile-open { transform: translateX(0); }
+            .bottom-left { bottom: 8px; left: 8px; right: 8px; }
+            .bottom-right { display: none; }
+            .toast { bottom: 64px; font-size: 11px; padding: 6px 12px; }
+        }
     </style>
 </head>
 <body>
@@ -128,6 +156,7 @@
             </div>
         </div>
         <div class="glass-panel toolbar">
+            <button onclick="toggleMobileSidebar()" id="btn-mobile-rooms" class="btn btn-sky mobile-only"><i data-lucide="map" style="width:14px;height:14px;"></i> Phòng</button>
             <button onclick="setViewMode('both')" id="btn-both" class="btn active"><i data-lucide="layers" style="width:15px;height:15px;"></i> Toàn Nhà (2 Tầng)</button>
             <button onclick="setViewMode('f1')" id="btn-f1" class="btn"><i data-lucide="store" style="width:15px;height:15px;"></i> Tầng 1</button>
             <button onclick="setViewMode('f2')" id="btn-f2" class="btn"><i data-lucide="sparkles" style="width:15px;height:15px;"></i> Tầng 2</button>
@@ -161,6 +190,9 @@
         <div class="glass-panel toolbar">
             <button onclick="toggleAllDoors()" id="btn-doors" class="btn active"><i data-lucide="door-open" style="width:15px;height:15px;"></i> <span id="txt-doors">Mở Tất Cả Cửa</span></button>
             <button onclick="toggleLightingMode()" id="btn-light" class="btn btn-amber"><i data-lucide="sun" style="width:15px;height:15px;"></i> <span id="txt-light">Ban Ngày</span></button>
+            <button onclick="cycleResolution()" id="btn-res" class="btn btn-sky active" title="Độ phân giải nội bộ Super-Sampling 1.0x -> 2.5x (~4K) + CAS"><i data-lucide="monitor" style="width:15px;height:15px;"></i> <span id="txt-res">2.0x Ultra</span></button>
+            <button onclick="toggleQuality()" id="btn-quality" class="btn btn-sky active" title="Bật/Tắt Đồ Họa Ultra AAA (SSAO + Bloom + CAS Sharpen)"><i data-lucide="sparkles" style="width:15px;height:15px;"></i> <span id="txt-quality">Ultra AAA</span></button>
+            <button onclick="toggleEdges()" id="btn-edges" class="btn active" title="Bật/Tắt Đường Viền Tách Khối Kiến Trúc"><i data-lucide="edit-3" style="width:15px;height:15px;"></i> <span id="txt-edges">Nét Khối</span></button>
             <div class="divider"></div>
             <button onclick="toggleFan()" id="btn-fan" title="Bật/Tắt Quạt Trần" class="btn btn-icon active"><i data-lucide="fan" style="width:15px;height:15px;"></i></button>
             <button onclick="togglePins()" id="btn-pins" title="Ẩn/Hiện Ghim Phòng" class="btn btn-icon active"><i data-lucide="map-pin" style="width:15px;height:15px;"></i></button>
@@ -213,21 +245,24 @@ function createArchitecturalEnv(renderer) {
     cv.width = 512; cv.height = 256;
     const ctx = cv.getContext('2d');
 
-    // Warm sunlit sky + crisp architectural studio horizon + soft bounce floor
+    // High-Contrast Architectural HDRI Studio Reflection Map (Makes glass, metal, marble & leather reflect!)
     const grd = ctx.createLinearGradient(0, 0, 0, 256);
-    grd.addColorStop(0.0, '#d8ecff');
-    grd.addColorStop(0.45, '#fff8ef');
-    grd.addColorStop(0.50, '#ffffff');
-    grd.addColorStop(0.55, '#e8dfd5');
-    grd.addColorStop(1.0, '#c2b9af');
+    grd.addColorStop(0.0, '#78b8f0');
+    grd.addColorStop(0.32, '#e6f2ff');
+    grd.addColorStop(0.49, '#ffffff');
+    grd.addColorStop(0.51, '#6f655c');
+    grd.addColorStop(0.75, '#423a34');
+    grd.addColorStop(1.0, '#2a2420');
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, 512, 256);
 
-    // Bright studio softboxes for crisp metal & glass speculars
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
-    ctx.fillRect(40, 25, 90, 45);
-    ctx.fillRect(210, 20, 110, 50);
-    ctx.fillRect(380, 30, 80, 40);
+    // High-intensity specular ceiling softboxes & horizon window glow strips
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(35, 18, 95, 42);
+    ctx.fillRect(195, 14, 120, 48);
+    ctx.fillRect(375, 20, 95, 42);
+    ctx.fillStyle = 'rgba(255, 245, 225, 0.85)';
+    ctx.fillRect(0, 108, 512, 16);
 
     const tex = new THREE.CanvasTexture(cv);
     tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -245,7 +280,7 @@ function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
     drawFn(ctx, w, h);
     const tex = new THREE.CanvasTexture(cv);
     tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 8;
+    tex.anisotropy = 16;
     if (repeatX !== 1 || repeatY !== 1) {
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
@@ -255,31 +290,31 @@ function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
 }
 
 function initMaterialsAndTextures() {
-    // 1. Floor T1: White marble tiles + subtle veins + burgundy diamond inserts
+    // 1. Floor T1: High-clarity glossy marble tiles + stronger stone veins & tile grout lines
     const texFloorT1 = makeCanvasTex(512, 512, (ctx, w, h) => {
-        ctx.fillStyle = '#f5f4f1';
+        ctx.fillStyle = '#efeae2';
         ctx.fillRect(0, 0, w, h);
-        // Subtle marble veining
-        ctx.strokeStyle = 'rgba(180, 175, 165, 0.25)';
-        ctx.lineWidth = 3;
+        // Distinct warm grey/gold marble veining
+        ctx.strokeStyle = 'rgba(150, 140, 128, 0.36)';
+        ctx.lineWidth = 3.5;
         for (let i = 0; i < 8; i++) {
             ctx.beginPath();
             ctx.moveTo(i * 70, 0);
             ctx.bezierCurveTo(i * 70 + 40, 180, i * 70 - 30, 340, i * 70 + 25, 512);
             ctx.stroke();
         }
-        // 2x2 tile grout lines
-        ctx.strokeStyle = 'rgba(205, 200, 192, 0.7)';
-        ctx.lineWidth = 2;
+        // Crisp tile grout lines
+        ctx.strokeStyle = 'rgba(155, 146, 134, 0.85)';
+        ctx.lineWidth = 3;
         ctx.strokeRect(0, 0, w, h);
         ctx.beginPath();
         ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
         ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
         ctx.stroke();
 
-        // Characteristic dark-red diamond dot at center & outer corner intersections
+        // Characteristic deep crimson-terracotta diamond dot at center & outer corners (P02, P03)
         function diamond(cx, cy, r) {
-            ctx.fillStyle = '#8b2e2e';
+            ctx.fillStyle = '#9b2c27';
             ctx.beginPath();
             ctx.moveTo(cx, cy - r);
             ctx.lineTo(cx + r, cy);
@@ -288,15 +323,23 @@ function initMaterialsAndTextures() {
             ctx.closePath();
             ctx.fill();
         }
-        diamond(0, 0, 22); diamond(w, 0, 22); diamond(w, h, 22); diamond(0, h, 22);
-        diamond(w / 2, h / 2, 22);
+        diamond(0, 0, 24); diamond(w, 0, 24); diamond(w, h, 24); diamond(0, h, 24);
+        diamond(w / 2, h / 2, 24);
     }, 5, 2.6);
 
-    // 2. Floor T2: Warm creamy off-white porcelain tiles
+    // 2. Floor T2: Warm creamy off-white porcelain tiles with organic marble veins
     const texFloorT2 = makeCanvasTex(512, 512, (ctx, w, h) => {
-        ctx.fillStyle = '#f2efe9';
+        ctx.fillStyle = '#f2ede4';
         ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(210, 202, 190, 0.65)';
+        ctx.strokeStyle = 'rgba(195, 182, 165, 0.28)';
+        ctx.lineWidth = 3.5;
+        for (let i = 0; i < 6; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * 95, 0);
+            ctx.bezierCurveTo(i * 95 + 45, 160, i * 95 - 35, 350, i * 95 + 20, 512);
+            ctx.stroke();
+        }
+        ctx.strokeStyle = 'rgba(205, 195, 182, 0.72)';
         ctx.lineWidth = 2;
         for (let i = 0; i <= 2; i++) {
             ctx.beginPath(); ctx.moveTo(i * 256, 0); ctx.lineTo(i * 256, h); ctx.stroke();
@@ -317,41 +360,49 @@ function initMaterialsAndTextures() {
         ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, h); ctx.moveTo(0, 128); ctx.lineTo(w, 128); ctx.stroke();
     }, 3, 3);
 
-    // 4. Teal Fish-Scale Tile Wall (Under Stairs P16)
+    // 4. Deep Iridescent Teal Fish-Scale Tile Wall (Under Stairs P16)
     const texFishScale = makeCanvasTex(512, 512, (ctx, w, h) => {
-        ctx.fillStyle = '#2d6e73';
+        ctx.fillStyle = '#1b5d63';
         ctx.fillRect(0, 0, w, h);
         const r = 32;
         for (let row = 0; row < 20; row++) {
             for (let col = -1; col < 10; col++) {
                 const cx = col * r * 2 + (row % 2) * r;
                 const cy = row * r * 0.85;
-                ctx.fillStyle = (row + col) % 3 === 0 ? '#3e8e94' : ((row + col) % 2 === 0 ? '#276166' : '#4fa3a8');
+                ctx.fillStyle = (row + col) % 3 === 0 ? '#2b7a82' : ((row + col) % 2 === 0 ? '#185459' : '#3a9198');
                 ctx.beginPath();
                 ctx.arc(cx, cy, r - 1.5, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#d4e2e3';
-                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#d7e3e3';
+                ctx.lineWidth = 1.6;
                 ctx.stroke();
             }
         }
     }, 1.5, 1.5);
 
-    // 5. Backlit Onyx Reception Logo Wall (P02)
+    // 5. Backlit Translucent Golden-Veined Onyx Reception Wall (P02)
     const texLogoWall = makeCanvasTex(1024, 512, (ctx, w, h) => {
         const grd = ctx.createLinearGradient(0, 0, w, h);
-        grd.addColorStop(0, '#f3ede3');
-        grd.addColorStop(0.35, '#fffdf9');
-        grd.addColorStop(0.65, '#f2e0c4');
-        grd.addColorStop(1, '#e7c694');
+        grd.addColorStop(0, '#f5efe6');
+        grd.addColorStop(0.32, '#fffcf6');
+        grd.addColorStop(0.68, '#ebd4b0');
+        grd.addColorStop(1, '#ddb67d');
         ctx.fillStyle = grd;
         ctx.fillRect(0, 0, w, h);
 
-        // Onyx cloud wash
-        ctx.fillStyle = 'rgba(130, 180, 185, 0.16)';
-        ctx.beginPath(); ctx.ellipse(420, 350, 260, 140, -0.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(215, 175, 110, 0.22)';
-        ctx.beginPath(); ctx.ellipse(760, 160, 220, 180, 0.3, 0, Math.PI * 2); ctx.fill();
+        // Rich translucent Onyx marble cloud washes & diagonal mineral veins
+        ctx.fillStyle = 'rgba(205, 155, 85, 0.25)';
+        ctx.beginPath(); ctx.ellipse(790, 220, 260, 210, 0.35, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(120, 175, 180, 0.16)';
+        ctx.beginPath(); ctx.ellipse(340, 390, 280, 140, -0.22, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(185, 136, 72, 0.34)';
+        ctx.lineWidth = 5;
+        for (let v = 0; v < 5; v++) {
+            ctx.beginPath();
+            ctx.moveTo(v * 210, 0);
+            ctx.bezierCurveTo(v * 210 + 90, 160, v * 210 - 60, 340, v * 210 + 130, 512);
+            ctx.stroke();
+        }
 
         // Rounded white illuminated sign board in center
         const bx = 252, by = 135, bw = 520, bh = 185, br = 24;
@@ -366,35 +417,51 @@ function initMaterialsAndTextures() {
         ctx.lineWidth = 4;
         ctx.stroke();
 
-        // Tooth icon on left of sign
+        // Symmetrical Vector Molar Tooth Icon cleanly on left of sign
+        ctx.save();
+        ctx.translate(310, 232);
+        ctx.fillStyle = 'rgba(13, 115, 119, 0.08)';
         ctx.strokeStyle = '#0d7377';
-        ctx.lineWidth = 7;
+        ctx.lineWidth = 5.5;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(310, 195);
-        ctx.bezierCurveTo(285, 170, 285, 225, 302, 265);
-        ctx.bezierCurveTo(310, 285, 322, 255, 328, 255);
-        ctx.bezierCurveTo(334, 255, 346, 285, 354, 265);
-        ctx.bezierCurveTo(371, 225, 371, 170, 346, 195);
-        ctx.bezierCurveTo(335, 203, 321, 203, 310, 195);
+        ctx.moveTo(0, -24);
+        ctx.bezierCurveTo(-14, -34, -32, -26, -30, -4);
+        ctx.bezierCurveTo(-29, 14, -22, 34, -14, 34);
+        ctx.bezierCurveTo(-8, 34, -5, 16, 0, 16);
+        ctx.bezierCurveTo(5, 16, 8, 34, 14, 34);
+        ctx.bezierCurveTo(22, 34, 29, 14, 30, -4);
+        ctx.bezierCurveTo(32, -26, 14, -34, 0, -24);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+        // Subtle enamel gloss highlight
+        ctx.strokeStyle = '#d6b36a';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-18, -14);
+        ctx.quadraticCurveTo(-20, -2, -16, 10);
+        ctx.stroke();
+        ctx.restore();
 
-        // Lao & Vietnamese Titles
+        // Lao & Vietnamese Titles cleanly spaced to right of icon
         ctx.fillStyle = '#0d7377';
-        ctx.font = 'bold 40px Segoe UI, sans-serif';
+        ctx.font = 'bold 31px Segoe UI, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('ຄລີນິກປົວແຂ້ວ ຮ່າໂນ້ຍ-ລາວ', 565, 210);
+        ctx.fillText('ຄລີນິກປົວແຂ້ວ ຮ່າໂນ້ຍ-ລາວ', 562, 208);
         ctx.fillStyle = '#1e3a3a';
-        ctx.font = 'bold 24px Segoe UI, sans-serif';
-        ctx.fillText('NHA KHOA HÀ NỘI - LÀO', 565, 254);
+        ctx.font = 'bold 23px Segoe UI, sans-serif';
+        ctx.fillText('NHA KHOA HÀ NỘI - LÀO', 562, 248);
 
         // Flags
-        ctx.fillStyle = '#da251d'; ctx.fillRect(525, 274, 34, 22);
+        ctx.fillStyle = '#da251d'; ctx.fillRect(518, 270, 34, 22);
         ctx.fillStyle = '#facc15';
-        ctx.beginPath(); ctx.arc(542, 285, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ce1126'; ctx.fillRect(568, 274, 34, 22);
-        ctx.fillStyle = '#002868'; ctx.fillRect(568, 280, 34, 10);
+        ctx.beginPath(); ctx.arc(535, 281, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ce1126'; ctx.fillRect(562, 270, 34, 22);
+        ctx.fillStyle = '#002868'; ctx.fillRect(562, 276, 34, 10);
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(585, 285, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(579, 281, 4, 0, Math.PI * 2); ctx.fill();
     });
 
     // 6. Sky Backlit Ceiling Panel (P02)
@@ -413,14 +480,14 @@ function initMaterialsAndTextures() {
         }
     });
 
-    // 7. Dotted Glowing World Map Wall (P20 - CT Room)
+    // 7. Dotted Glowing World Map Wall (P20 - CT Room, rich contrast warm bronze + crisp glowing continents)
     const texWorldMap = makeCanvasTex(1024, 512, (ctx, w, h) => {
         const grd = ctx.createLinearGradient(0, 0, w, h);
-        grd.addColorStop(0, '#d8b694');
-        grd.addColorStop(1, '#e8ccb0');
+        grd.addColorStop(0, '#9c6e49');
+        grd.addColorStop(0.5, '#b6855c');
+        grd.addColorStop(1, '#926541');
         ctx.fillStyle = grd;
         ctx.fillRect(0, 0, w, h);
-        // Stylised continent blobs with glowing white dots
         const continents = [
             { x: 240, y: 170, rx: 95, ry: 55 },  // N America
             { x: 315, y: 310, rx: 55, ry: 75 },  // S America
@@ -433,55 +500,83 @@ function initMaterialsAndTextures() {
             for (let gy = 80; gy < 430; gy += 12) {
                 const inside = continents.some(c => Math.pow((gx - c.x) / c.rx, 2) + Math.pow((gy - c.y) / c.ry, 2) < 1.0);
                 if (inside) {
-                    ctx.fillStyle = 'rgba(255, 252, 245, 0.92)';
-                    ctx.beginPath(); ctx.arc(gx, gy, 3.2, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = 'rgba(255, 250, 230, 0.98)';
+                    ctx.beginPath(); ctx.arc(gx, gy, 3.6, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+                    ctx.beginPath(); ctx.arc(gx, gy, 1.5, 0, Math.PI * 2); ctx.fill();
                 }
             }
         }
     });
 
-    // 8. Blooming Pastel Lotus Floral Mural (P39, P40 - Spa Room)
+    // 8. Rich Layered Blooming Pastel Lotus Mural (P39, P40 - Spa Room)
     const texLotusMural = makeCanvasTex(1024, 512, (ctx, w, h) => {
         const grd = ctx.createLinearGradient(0, 0, w, h);
-        grd.addColorStop(0, '#f9f3ee');
-        grd.addColorStop(1, '#f0e6dc');
+        grd.addColorStop(0, '#f5ede4');
+        grd.addColorStop(0.5, '#f9f4ef');
+        grd.addColorStop(1, '#ede3d7');
         ctx.fillStyle = grd;
         ctx.fillRect(0, 0, w, h);
 
-        function drawLeaf(cx, cy, r) {
-            ctx.fillStyle = 'rgba(70, 108, 102, 0.65)';
-            ctx.beginPath(); ctx.ellipse(cx, cy, r, r * 0.72, -0.2, 0, Math.PI * 2); ctx.fill();
-        }
-        function drawLotus(cx, cy, scale) {
-            for (let a = -Math.PI * 0.8; a <= Math.PI * 0.8; a += 0.35) {
-                ctx.save();
-                ctx.translate(cx, cy);
-                ctx.rotate(a);
-                const pGrd = ctx.createLinearGradient(0, 0, 0, -110 * scale);
-                pGrd.addColorStop(0, '#d88c72');
-                pGrd.addColorStop(0.6, '#f6cfb9');
-                pGrd.addColorStop(1, '#fff7f2');
-                ctx.fillStyle = pGrd;
-                ctx.beginPath();
-                ctx.moveTo(0, 0);
-                ctx.bezierCurveTo(-28 * scale, -45 * scale, -18 * scale, -95 * scale, 0, -110 * scale);
-                ctx.bezierCurveTo(18 * scale, -95 * scale, 28 * scale, -45 * scale, 0, 0);
-                ctx.fill();
-                ctx.restore();
+        function drawPad(cx, cy, rx, ry, rot, col) {
+            ctx.save();
+            ctx.translate(cx, cy); ctx.rotate(rot);
+            ctx.fillStyle = col;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
+            for (let a = 0; a < Math.PI * 2; a += 0.65) {
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * rx * 0.85, Math.sin(a) * ry * 0.85); ctx.stroke();
             }
+            ctx.restore();
         }
-        drawLeaf(220, 390, 120); drawLeaf(540, 410, 140); drawLeaf(820, 380, 115);
-        drawLotus(230, 310, 1.0); drawLotus(530, 260, 1.35); drawLotus(800, 300, 1.1);
+        function drawRichLotus(cx, cy, sc) {
+            ctx.strokeStyle = '#3c5e56'; ctx.lineWidth = 6 * sc;
+            ctx.beginPath(); ctx.moveTo(cx, cy + 165 * sc); ctx.quadraticCurveTo(cx - 12 * sc, cy + 80 * sc, cx, cy); ctx.stroke();
+            const rings = [
+                { count: 9, spread: 1.95, len: 125, wid: 36, c0: '#b8533e', c1: '#f0af92' },
+                { count: 7, spread: 1.5, len: 104, wid: 32, c0: '#cf684e', c1: '#fbd0ba' },
+                { count: 5, spread: 0.98, len: 86, wid: 26, c0: '#e2886f', c1: '#fff6f0' }
+            ];
+            rings.forEach(ring => {
+                for (let i = 0; i < ring.count; i++) {
+                    const a = -ring.spread / 2 + (i / (ring.count - 1)) * ring.spread;
+                    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+                    ctx.shadowColor = 'rgba(90, 45, 35, 0.22)';
+                    ctx.shadowBlur = 8;
+                    const pGrd = ctx.createLinearGradient(0, 0, 0, -ring.len * sc);
+                    pGrd.addColorStop(0, ring.c0);
+                    pGrd.addColorStop(0.55, ring.c1);
+                    pGrd.addColorStop(1, '#ffffff');
+                    ctx.fillStyle = pGrd;
+                    ctx.strokeStyle = 'rgba(155, 72, 55, 0.38)'; ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.bezierCurveTo(-ring.wid * sc, -ring.len * 0.4 * sc, -ring.wid * 0.65 * sc, -ring.len * 0.85 * sc, 0, -ring.len * sc);
+                    ctx.bezierCurveTo(ring.wid * 0.65 * sc, -ring.len * 0.85 * sc, ring.wid * sc, -ring.len * 0.4 * sc, 0, 0);
+                    ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
+                    ctx.restore();
+                }
+            });
+            ctx.fillStyle = '#e8b04a';
+            ctx.beginPath(); ctx.ellipse(cx, cy - 12 * sc, 20 * sc, 11 * sc, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        drawPad(180, 420, 130, 78, -0.2, '#2d524c');
+        drawPad(490, 435, 175, 98, 0.12, '#23443f');
+        drawPad(810, 415, 135, 82, 0.25, '#356059');
+        drawRichLotus(210, 315, 1.05);
+        drawRichLotus(510, 255, 1.42);
+        drawRichLotus(805, 300, 1.12);
     });
 
-    // 9. Zebra Window Blinds (P03, P04, P09, P15)
+    // 9. Zebra Window Blinds (P03, P04, P09, P15 - richer warm mocha contrast)
     const texZebra = makeCanvasTex(256, 256, (ctx, w, h) => {
         ctx.clearRect(0, 0, w, h);
         for (let y = 0; y < h; y += 24) {
-            ctx.fillStyle = 'rgba(182, 165, 148, 0.88)';
-            ctx.fillRect(0, y, w, 13);
-            ctx.fillStyle = 'rgba(255, 252, 248, 0.25)';
-            ctx.fillRect(0, y + 13, w, 11);
+            ctx.fillStyle = 'rgba(152, 132, 112, 0.92)';
+            ctx.fillRect(0, y, w, 14);
+            ctx.fillStyle = 'rgba(255, 252, 248, 0.24)';
+            ctx.fillRect(0, y + 14, w, 10);
         }
     }, 1, 2);
 
@@ -508,138 +603,527 @@ function initMaterialsAndTextures() {
         }
     }, 4, 1);
 
-    // 11. Screen Display Texture (TV & Dental Monitors)
-    const texScreen = makeCanvasTex(512, 256, (ctx, w, h) => {
-        ctx.fillStyle = '#0f172a';
+    // 11A. Glossy Dark OLED Wall TV Display (Sleek architectural off/standby reflection matching 24-11 renders)
+    const texTVGlossBlack = makeCanvasTex(512, 256, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#090d14');
+        g.addColorStop(0.38, '#131b29');
+        g.addColorStop(0.55, '#0b111c');
+        g.addColorStop(1, '#05070c');
+        ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(12, 12, w - 24, h - 24);
-        // Panoramic jaw curve graphic
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 6;
+        // Subtle studio diagonal ambient sheen
+        const sheen = ctx.createLinearGradient(0, 0, w * 0.7, h * 0.7);
+        sheen.addColorStop(0, 'rgba(255,255,255,0.08)');
+        sheen.addColorStop(0.45, 'rgba(255,255,255,0.02)');
+        sheen.addColorStop(1, 'rgba(255,255,255,0.0)');
+        ctx.fillStyle = sheen;
         ctx.beginPath();
-        ctx.ellipse(256, 125, 135, 55, 0, 0.15, Math.PI - 0.15);
-        ctx.stroke();
-        ctx.fillStyle = '#cbd5e1';
-        for (let i = -5; i <= 5; i++) {
-            ctx.fillRect(250 + i * 20, 118 + Math.abs(i) * 4, 13, 18);
-            ctx.fillRect(250 + i * 20, 144 + Math.abs(i) * 4, 13, 18);
-        }
+        ctx.moveTo(0, 0); ctx.lineTo(w * 0.62, 0); ctx.lineTo(w * 0.25, h); ctx.lineTo(0, h);
+        ctx.closePath();
+        ctx.fill();
+        // Faint standby dot at bottom right bezel
         ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 18px Segoe UI, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('DIGITAL 3D DENTAL IMAGING', 256, 46);
+        ctx.beginPath(); ctx.arc(w - 18, h - 14, 2.5, 0, Math.PI * 2); ctx.fill();
     });
 
-    // 12. Frosted Safety Privacy Strip on Glass Partitions
+    // 11B. Modern Clinic macOS / Reception Desktop UI (For iMacs & Laptops)
+    const texScreenMacOS = makeCanvasTex(1024, 512, (ctx, w, h) => {
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, '#0f293a');
+        bg.addColorStop(0.5, '#134e4a');
+        bg.addColorStop(1, '#1e293b');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+        // Soft aura bokeh circles
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+        ctx.beginPath(); ctx.arc(280, 180, 170, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(212, 163, 115, 0.12)';
+        ctx.beginPath(); ctx.arc(760, 310, 200, 0, Math.PI * 2); ctx.fill();
+        // Top macOS menu bar
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+        ctx.fillRect(0, 0, w, 28);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 14px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('HANOI - LAO DENTAL HIS', 20, 19);
+        ctx.textAlign = 'right';
+        ctx.fillText('PAKSE CLINIC 24/11', w - 20, 19);
+        // Glassmorphic schedule & 3D preview window cards
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.beginPath(); ctx.roundRect(72, 64, 540, 356, 16); ctx.fill();
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.94)';
+        ctx.beginPath(); ctx.roundRect(638, 64, 314, 356, 16); ctx.fill();
+        // Header strip inside main card
+        ctx.fillStyle = '#0d7377';
+        ctx.beginPath(); ctx.roundRect(96, 88, 220, 34, 8); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('LICH KHAM BENH NHAN', 112, 110);
+        for (let r = 0; r < 5; r++) {
+            const ry = 144 + r * 50;
+            ctx.fillStyle = r % 2 === 0 ? '#f1f5f9' : '#e2e8f0';
+            ctx.beginPath(); ctx.roundRect(96, ry, 492, 38, 8); ctx.fill();
+            ctx.fillStyle = r === 1 ? '#10b981' : '#38bdf8';
+            ctx.beginPath(); ctx.arc(118, ry + 19, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(140, ry + 13, 190, 11);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(360, ry + 13, 120, 11);
+        }
+        // Right card: analytics donuts & mini bars
+        ctx.strokeStyle = '#0d7377'; ctx.lineWidth = 18;
+        ctx.beginPath(); ctx.arc(795, 195, 62, -Math.PI / 2, Math.PI * 1.15); ctx.stroke();
+        ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 18;
+        ctx.beginPath(); ctx.arc(795, 195, 62, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke();
+        for (let b = 0; b < 4; b++) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(670, 295 + b * 26, 250, 14);
+            ctx.fillStyle = '#0ea5e9';
+            ctx.fillRect(670, 295 + b * 26, 130 + ((b * 37) % 100), 14);
+        }
+        // Bottom Dock
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath(); ctx.roundRect(312, 446, 400, 50, 16); ctx.fill();
+        ['#38bdf8', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6'].forEach((c, idx) => {
+            ctx.fillStyle = c;
+            ctx.beginPath(); ctx.roundRect(344 + idx * 58, 455, 34, 34, 8); ctx.fill();
+        });
+    });
+
+    // 11C. Anatomically Accurate 3D Dental Arch & CBCT Monitor UI (Strictly for Dental Unit Chairside Monitors)
+    const texScreenDentalArch = makeCanvasTex(1024, 512, (ctx, w, h) => {
+        const bg = ctx.createRadialGradient(w * 0.36, h * 0.52, 40, w * 0.36, h * 0.52, 420);
+        bg.addColorStop(0, '#0f2537');
+        bg.addColorStop(1, '#060c14');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle medical grid lines
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+        ctx.lineWidth = 1;
+        for (let gx = 40; gx < 660; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 48); ctx.lineTo(gx, h - 32); ctx.stroke(); }
+        for (let gy = 48; gy < h - 32; gy += 40) { ctx.beginPath(); ctx.moveTo(40, gy); ctx.lineTo(660, gy); ctx.stroke(); }
+
+        // Helper to draw an anatomically shaped curved jaw arch (Maxillary Upper & Mandibular Lower)
+        function drawDentalArch(cx, cy, rx, ry, isUpper) {
+            // Soft pink translucent gingiva (gum ridge arc)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(219, 112, 132, 0.36)';
+            ctx.lineWidth = 42;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            if (isUpper) ctx.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.08, Math.PI * 1.92);
+            else ctx.ellipse(cx, cy, rx * 0.94, ry * 0.94, 0, Math.PI * 0.08, Math.PI * 0.92);
+            ctx.stroke();
+
+            // 14 anatomically differentiated teeth along horseshoe arch
+            const count = 14;
+            for (let i = 0; i < count; i++) {
+                const u = i / (count - 1); // 0..1 from right molar to left molar
+                const ang = isUpper
+                    ? (Math.PI * 1.07 + u * Math.PI * 0.86)
+                    : (Math.PI * 0.93 - u * Math.PI * 0.86);
+                const radX = isUpper ? rx : rx * 0.94;
+                const radY = isUpper ? ry : ry * 0.94;
+                const tx = cx + Math.cos(ang) * radX;
+                const ty = cy + Math.sin(ang) * radY;
+                const distFromMid = Math.abs(u - 0.5) * 2; // 0 = central incisor, 1 = 2nd molar
+
+                // Tooth size morphs smoothly from central incisors -> cuspids -> premolars -> wide molars
+                const tw = 16 + distFromMid * 15;
+                const th = isUpper ? (25 + (1 - distFromMid) * 6) : (23 + (1 - distFromMid) * 5);
+
+                ctx.save();
+                ctx.translate(tx, ty);
+                ctx.rotate(ang + Math.PI / 2);
+
+                // Root shading into gum
+                ctx.fillStyle = 'rgba(226, 208, 178, 0.45)';
+                ctx.beginPath();
+                ctx.moveTo(-tw * 0.34, 0);
+                ctx.lineTo(0, isUpper ? -th * 0.72 : -th * 0.65);
+                ctx.lineTo(tw * 0.34, 0);
+                ctx.closePath();
+                ctx.fill();
+
+                // Sculpted enamel crown gradient (warm pearly ivory -> translucent incisal edge)
+                const enamel = ctx.createLinearGradient(0, -th * 0.4, 0, th * 0.5);
+                enamel.addColorStop(0, '#fdfbf7');
+                enamel.addColorStop(0.75, '#f1eadc');
+                enamel.addColorStop(1, '#dbe6f2');
+                ctx.fillStyle = enamel;
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.roundRect(-tw * 0.46, -th * 0.32, tw * 0.92, th * 0.82, [tw * 0.38, tw * 0.38, tw * 0.28, tw * 0.28]);
+                ctx.fill();
+                ctx.stroke();
+
+                // Highlight titanium implant screw indicator on lower right first molar (#46)
+                if (!isUpper && i === 2) {
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2.4;
+                    ctx.strokeRect(-tw * 0.46, -th * 0.32, tw * 0.92, th * 0.82);
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.fillRect(-3.5, -th * 0.55, 7, 14);
+                }
+                ctx.restore();
+            }
+            ctx.restore();
+        }
+
+        // Upper & Lower Anatomical Arches arranged cleanly as a 3D panoramic occlusion view
+        drawDentalArch(340, 238, 198, 108, true);
+        drawDentalArch(340, 294, 190, 102, false);
+
+        // Clean Cyan CAD Overlay & Header
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 20px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('3D INTRAORAL SCAN • IMPLANT PLAN', 42, 42);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 18, w - 48, h - 36);
+
+        // Right Diagnostics Side Panel
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.beginPath(); ctx.roundRect(685, 58, 292, 405, 14); ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
+        ctx.stroke();
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 16px Segoe UI, sans-serif';
+        ctx.fillText('CBCT DENSITY & FIT', 710, 96);
+        ['ARCH FIT: 99.2%', 'BONE DENSITY: D2', 'IMPLANT: #46 Ø4.1', 'OCCLUSION: BALANCED'].forEach((label, idx) => {
+            const y = 135 + idx * 72;
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.beginPath(); ctx.roundRect(710, y, 242, 52, 8); ctx.fill();
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = 'bold 15px Segoe UI, sans-serif';
+            ctx.fillText(label, 726, y + 31);
+        });
+    });
+
+    // 11D. Subtle Radial Ceiling Light Glow Halo (Reinforces multi-fixture architectural lighting)
+    const texLightHalo = makeCanvasTex(128, 128, (ctx, w, h) => {
+        const g = ctx.createRadialGradient(w / 2, h / 2, 6, w / 2, h / 2, w / 2);
+        g.addColorStop(0, 'rgba(255, 248, 225, 0.88)');
+        g.addColorStop(0.35, 'rgba(255, 242, 200, 0.35)');
+        g.addColorStop(1, 'rgba(255, 242, 200, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+    });
+
+    // 12. Geometric Frosted Diamond-Lattice Privacy Band on Glass Partitions (P03, P10, P24)
     const texGlassFrostBand = makeCanvasTex(512, 512, (ctx, w, h) => {
         ctx.clearRect(0, 0, w, h);
-        // Subtle translucent horizontal privacy stripe band in middle
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.fillRect(0, 175, w, 145);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-        ctx.fillRect(0, 155, w, 10);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.56)';
+        ctx.fillRect(0, 178, w, 142);
+        // Subtle geometric diamond trellis pattern inside frosted band
+        ctx.strokeStyle = 'rgba(210, 222, 232, 0.55)';
+        ctx.lineWidth = 2;
+        for (let d = -h; d < w + h; d += 32) {
+            ctx.beginPath(); ctx.moveTo(d, 178); ctx.lineTo(d + 142, 320); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(d + 142, 178); ctx.lineTo(d, 320); ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.38)';
+        ctx.fillRect(0, 158, w, 10);
         ctx.fillRect(0, 330, w, 10);
     });
 
-    // 13. Signage plaque generator
+    // 13. Signage plaque generator (High-DPI 1024x160 + Auto-fit padding so NO text ever clips!)
     function makeSignMat(text, bg = '#c89b72', fg = '#ffffff') {
-        const tex = makeCanvasTex(512, 128, (ctx, w, h) => {
+        const isTransparent = (bg === 'rgba(0,0,0,0)' || bg === 'transparent');
+        const tex = makeCanvasTex(1024, 160, (ctx, w, h) => {
             ctx.clearRect(0, 0, w, h);
-            ctx.fillStyle = bg;
-            ctx.beginPath();
-            ctx.moveTo(35, 16); ctx.lineTo(w - 10, 16); ctx.lineTo(w - 35, h - 16); ctx.lineTo(10, h - 16);
-            ctx.closePath();
-            ctx.fill();
+            if (!isTransparent) {
+                ctx.fillStyle = bg;
+                ctx.beginPath();
+                ctx.moveTo(64, 18); ctx.lineTo(w - 22, 18); ctx.lineTo(w - 64, h - 18); ctx.lineTo(22, h - 18);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 240, 210, 0.65)';
+                ctx.lineWidth = 4;
+                ctx.stroke();
+            }
             ctx.fillStyle = fg;
-            ctx.font = 'bold 34px Segoe UI, sans-serif';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
+            let fontSize = isTransparent ? 62 : 56;
+            const maxW = isTransparent ? w - 80 : w - 170;
+            do {
+                ctx.font = `bold ${fontSize}px Segoe UI, sans-serif`;
+                fontSize -= 2;
+            } while (ctx.measureText(text).width > maxW && fontSize > 22);
             ctx.fillText(text, w / 2, h / 2 + 2);
         });
-        return new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.4, side: THREE.DoubleSide });
+        return new THREE.MeshStandardMaterial({
+            map: tex,
+            transparent: true,
+            alphaTest: 0.08,
+            roughness: 0.35,
+            metalness: isTransparent ? 0.35 : 0.12,
+            side: THREE.FrontSide
+        });
     }
 
-    // 14. Framed Beauty Portrait Generator
+    // 14. Framed Beauty Portrait Generator (Refined studio portrait + slim gold/champagne frame)
     function makePortraitMat(bgHex, accentHex) {
         const tex = makeCanvasTex(256, 360, (ctx, w, h) => {
-            ctx.fillStyle = bgHex;
+            const bg = ctx.createLinearGradient(0, 0, 0, h);
+            bg.addColorStop(0, bgHex);
+            bg.addColorStop(1, '#ffffff');
+            ctx.fillStyle = bg;
             ctx.fillRect(0, 0, w, h);
-            // Soft portrait silhouette
-            ctx.fillStyle = '#ead2c3';
-            ctx.beginPath(); ctx.ellipse(128, 130, 52, 65, 0, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(128, 300, 95, 90, 0, Math.PI, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = accentHex; // Hair / framing
-            ctx.beginPath(); ctx.arc(128, 118, 56, Math.PI, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#ffffff'; // Bright smile
-            ctx.beginPath(); ctx.ellipse(128, 158, 18, 7, 0, 0, Math.PI); ctx.fill();
+            // Soft hair drape behind shoulders
+            ctx.fillStyle = accentHex;
+            ctx.beginPath(); ctx.ellipse(128, 138, 66, 92, 0, 0, Math.PI * 2); ctx.fill();
+            // Neck & shoulders
+            ctx.fillStyle = '#e5bea6';
+            ctx.fillRect(108, 185, 40, 48);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.ellipse(128, 325, 102, 100, 0, Math.PI, Math.PI * 2); ctx.fill();
+            // Face
+            const skin = ctx.createRadialGradient(120, 120, 12, 128, 132, 65);
+            skin.addColorStop(0, '#fae3d4');
+            skin.addColorStop(1, '#e2b89f');
+            ctx.fillStyle = skin;
+            ctx.beginPath(); ctx.ellipse(128, 132, 48, 62, 0, 0, Math.PI * 2); ctx.fill();
+            // Bangs & hairline
+            ctx.fillStyle = accentHex;
+            ctx.beginPath(); ctx.arc(128, 114, 50, Math.PI, Math.PI * 2); ctx.fill();
+            // Subtle eyebrows & eyes
+            ctx.fillStyle = '#3b271c';
+            ctx.beginPath(); ctx.ellipse(110, 122, 6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.ellipse(146, 122, 6, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+            // Bright radiant smile
+            ctx.fillStyle = '#c85a62';
+            ctx.beginPath(); ctx.ellipse(128, 160, 19, 8.5, 0, 0, Math.PI); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.ellipse(128, 159, 15, 5.5, 0, 0, Math.PI); ctx.fill();
+            // Gallery frame trim
+            ctx.strokeStyle = '#d1a858';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(4, 4, w - 8, h - 8);
         });
         return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 });
     }
 
-    // 15. Blue Medical Chart Poster
+    // 15. Detailed Dental & Sterilization Medical Wall Chart (P10, P19, P24, P28, P31, P35)
     const texBlueChart = makeCanvasTex(256, 320, (ctx, w, h) => {
-        ctx.fillStyle = '#0284c7';
+        ctx.fillStyle = '#0369a1';
         ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = '#7dd3fc';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(6, 6, w - 12, h - 12);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(14, 14, w - 28, 34);
+        ctx.beginPath(); ctx.roundRect(16, 14, w - 32, 30, 6); ctx.fill();
+        ctx.fillStyle = '#0369a1';
+        ctx.font = 'bold 13px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CLINICAL STANDARD', w / 2, 34);
         for (let r = 0; r < 3; r++) {
             for (let c = 0; c < 2; c++) {
-                ctx.fillRect(18 + c * 115, 64 + r * 80, 102, 64);
+                const bx = 18 + c * 114, by = 58 + r * 82;
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath(); ctx.roundRect(bx, by, 102, 70, 6); ctx.fill();
+                // Micro medical icon + clean diagram lines inside card
+                ctx.fillStyle = (r + c) % 2 === 0 ? '#0ea5e9' : '#14b8a6';
+                ctx.beginPath(); ctx.arc(bx + 24, by + 26, 12, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(bx + 44, by + 18, 48, 6);
+                ctx.fillRect(bx + 44, by + 30, 38, 6);
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(bx + 12, by + 48, 78, 5);
+                ctx.fillRect(bx + 12, by + 57, 62, 5);
             }
         }
     });
 
-    // Material Library
+    // 16. Lead Door Radiation Hazard Warning Sticker (P18)
+    const texXRaySticker = makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.roundRect(8, 8, w - 16, h - 16, 18); ctx.fill();
+        ctx.strokeStyle = '#18181b';
+        ctx.lineWidth = 10;
+        ctx.stroke();
+        // Radiation Trefoil
+        const cx = 128, cy = 112;
+        ctx.fillStyle = '#18181b';
+        [0, 120, 240].forEach(deg => {
+            const rad = (deg * Math.PI) / 180;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy);
+            ctx.arc(cx, cy, 62, rad - 0.52, rad + 0.52);
+            ctx.closePath();
+            ctx.fill();
+        });
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath(); ctx.arc(cx, cy, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.font = 'bold 34px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('X - RAY', 128, 222);
+    });
+
+    // 17. Translucent Gold-Veined White Onyx Slab (Seamless Wrap for Counter Arc & Wall Panel P02, P06)
+    const texMarbleOnyxGold = makeCanvasTex(512, 256, (ctx, w, h) => {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#f3ede3');
+        g.addColorStop(0.5, '#fcf8f1');
+        g.addColorStop(1, '#e6d4b7');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(182, 134, 68, 0.36)';
+        ctx.lineWidth = 4.5;
+        for (let i = 0; i < 6; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * 95, 0);
+            ctx.bezierCurveTo(i * 95 + 60, 85, i * 95 - 40, 175, i * 95 + 50, h);
+            ctx.stroke();
+        }
+    }, 0.38, 0.38);
+
+    // 18. Modern Striped Grey-Cream Duvet & Botanical Art Grid (P44, P45, P46)
+    const texStripedDuvet = makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#dfd8ce';
+        ctx.fillRect(0, 0, w, h);
+        for (let y = 0; y < h; y += 36) {
+            ctx.fillStyle = '#a49b91';
+            ctx.fillRect(0, y, w, 12);
+            ctx.fillStyle = '#f3eee8';
+            ctx.fillRect(0, y + 12, w, 10);
+        }
+    }, 2, 2);
+
+    const texBotanicalMini = makeCanvasTex(192, 256, (ctx, w, h) => {
+        ctx.fillStyle = '#d4b48c';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#f9f6f1';
+        ctx.fillRect(10, 10, w - 20, h - 20);
+        ctx.strokeStyle = '#6f8266';
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(w / 2, h - 38); ctx.quadraticCurveTo(w * 0.45, h / 2, w * 0.55, 48); ctx.stroke();
+        ctx.fillStyle = '#7b9470';
+        for (let i = 0; i < 6; i++) {
+            const ly = 65 + i * 24;
+            const side = i % 2 === 0 ? -1 : 1;
+            ctx.beginPath(); ctx.ellipse(w / 2 + side * 22, ly, 20, 9, side * 0.5, 0, Math.PI * 2); ctx.fill();
+        }
+    });
+
+    // Soft Radial Contact Shadow Decal Texture (Grounds every chair/desk/sofa on floor!)
+    const texContactShadow = makeCanvasTex(128, 128, (ctx, w, h) => {
+        const grd = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
+        grd.addColorStop(0, 'rgba(15, 23, 42, 0.32)');
+        grd.addColorStop(0.55, 'rgba(15, 23, 42, 0.14)');
+        grd.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, w, h);
+    });
+
+    // Subtle Surface Grain Bump Texture for Leather & Plaster
+    const texGrainBump = makeCanvasTex(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = '#808080';
+        ctx.fillRect(0, 0, w, h);
+        for (let i = 0; i < 1200; i++) {
+            const v = 115 + ((i * 73) % 30);
+            ctx.fillStyle = `rgb(${v},${v},${v})`;
+            ctx.fillRect((i * 37) % w, (i * 53) % h, 2, 2);
+        }
+    }, 6, 6);
+
+    // Panoramic Sunlit Sky & City Skyline Backdrop outside Windows
+    const texPanoramaCity = makeCanvasTex(1024, 256, (ctx, w, h) => {
+        const grd = ctx.createLinearGradient(0, 0, 0, h);
+        grd.addColorStop(0, '#6aa6d8');
+        grd.addColorStop(0.55, '#cfe7fa');
+        grd.addColorStop(0.76, '#eef6fc');
+        grd.addColorStop(1, '#a9b5a6');
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, w, h);
+        // Distant misty city silhouette buildings & trees
+        for (let bx = 0; bx < w; bx += 28) {
+            const bh = 24 + ((bx * 17) % 52);
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.45)';
+            ctx.fillRect(bx, h * 0.78 - bh, 22, bh);
+        }
+        ctx.fillStyle = '#6f8f6b';
+        ctx.fillRect(0, h * 0.78, w, h * 0.22);
+    });
+
+    // Exact sRGB -> Linear color converter so PBR hex colors render true to 24-11 Corona/D5 tones under ACES!
+    const cSRGB = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+
+    // Material Library (Exact 24-11 Caramel/Onyx/Sage/Marble Contrast + Distinct Glass, Cut Caps & Edge Lines)
     const MAT = {
-        wallWhite: new THREE.MeshStandardMaterial({ color: 0xf7f5f0, roughness: 0.85, metalness: 0.02 }),
-        wallCream: new THREE.MeshStandardMaterial({ color: 0xf4eadb, roughness: 0.85, metalness: 0.02 }),
-        wallPeach: new THREE.MeshStandardMaterial({ color: 0xe6be99, roughness: 0.65, metalness: 0.05 }),
-        wallArchTan: new THREE.MeshStandardMaterial({ color: 0xcca17c, roughness: 0.7, metalness: 0.05 }),
-        ceilingDown: new THREE.MeshStandardMaterial({ color: 0xfbfaf8, roughness: 0.88, side: THREE.DoubleSide }),
-        floorT1: new THREE.MeshStandardMaterial({ map: texFloorT1, roughness: 0.2, metalness: 0.12 }),
-        floorT2: new THREE.MeshStandardMaterial({ map: texFloorT2, roughness: 0.3, metalness: 0.08 }),
-        terracotta: new THREE.MeshStandardMaterial({ map: texTerracotta, roughness: 0.75 }),
-        fishScale: new THREE.MeshStandardMaterial({ map: texFishScale, roughness: 0.25, metalness: 0.15 }),
-        gold: new THREE.MeshStandardMaterial({ color: 0xd9b36c, roughness: 0.24, metalness: 0.90 }),
-        chrome: new THREE.MeshStandardMaterial({ color: 0xefefef, roughness: 0.14, metalness: 0.95 }),
-        darkWalnut: new THREE.MeshStandardMaterial({ color: 0x453022, roughness: 0.6, metalness: 0.08 }),
-        warmWood: new THREE.MeshStandardMaterial({ color: 0x9b6b43, roughness: 0.65, metalness: 0.05 }),
-        whiteWood: new THREE.MeshStandardMaterial({ color: 0xf3f2ef, roughness: 0.6, metalness: 0.05 }),
-        flutedCream: new THREE.MeshStandardMaterial({ map: texFluted, roughness: 0.7 }),
-        flutedWalnut: new THREE.MeshStandardMaterial({ map: texFlutedWalnut, roughness: 0.65 }),
-        glassClear: new THREE.MeshPhysicalMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.26, roughness: 0.06, metalness: 0.05, depthWrite: false }),
-        glassFrostBand: new THREE.MeshPhysicalMaterial({ map: texGlassFrostBand, transparent: true, opacity: 0.85, roughness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
-        glassFrosted: new THREE.MeshPhysicalMaterial({ color: 0xeaf2f8, transparent: true, opacity: 0.65, roughness: 0.45 }),
-        leatherTan: new THREE.MeshStandardMaterial({ color: 0xb68f6d, roughness: 0.42, metalness: 0.06 }),
-        leatherDark: new THREE.MeshStandardMaterial({ color: 0x705139, roughness: 0.45, metalness: 0.05 }),
-        fabricCream: new THREE.MeshStandardMaterial({ color: 0xede6dc, roughness: 0.85, metalness: 0.02 }),
-        fabricTaupe: new THREE.MeshStandardMaterial({ color: 0xc2b29f, roughness: 0.75 }),
-        fabricPastelMint: new THREE.MeshStandardMaterial({ color: 0xaed9d4, roughness: 0.8 }),
-        fabricNavy: new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.8 }),
-        dentalWhite: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.15 }),
-        marbleWhite: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.22, metalness: 0.1 }),
-        marbleBlack: new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.25, metalness: 0.2 }),
-        marbleBrown: new THREE.MeshStandardMaterial({ color: 0xb39c88, roughness: 0.28, metalness: 0.1 }),
-        spaLinen: new THREE.MeshStandardMaterial({ color: 0xdad6d0, roughness: 0.85 }),
-        stainlessLead: new THREE.MeshStandardMaterial({ color: 0xa8b2bd, roughness: 0.3, metalness: 0.78 }),
-        logoWall: new THREE.MeshStandardMaterial({ map: texLogoWall, emissive: 0xfff5e0, emissiveMap: texLogoWall, emissiveIntensity: 0.35, roughness: 0.3 }),
-        skyPanel: new THREE.MeshStandardMaterial({ map: texSky, emissive: 0xdbeafe, emissiveMap: texSky, emissiveIntensity: 0.75, roughness: 0.2 }),
-        worldMapWall: new THREE.MeshStandardMaterial({ map: texWorldMap, emissive: 0xffedd5, emissiveMap: texWorldMap, emissiveIntensity: 0.45, roughness: 0.45 }),
-        lotusMural: new THREE.MeshStandardMaterial({ map: texLotusMural, roughness: 0.75 }),
-        zebraBlind: new THREE.MeshStandardMaterial({ map: texZebra, transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
-        screen: new THREE.MeshStandardMaterial({ map: texScreen, emissive: 0x1e293b, emissiveIntensity: 0.4, roughness: 0.18 }),
-        blueChart: new THREE.MeshStandardMaterial({ map: texBlueChart, roughness: 0.4 }),
-        // Emissive Lights
-        coveWarm: new THREE.MeshBasicMaterial({ color: 0xffe8a3 }),
-        coveCool: new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+        wallWhite: new THREE.MeshStandardMaterial({ color: cSRGB(0xe2dbd0), roughness: 0.88, metalness: 0.02, envMapIntensity: 0.25 }),
+        wallCutCap: new THREE.MeshStandardMaterial({ color: cSRGB(0x525d6e), roughness: 0.72, metalness: 0.05, envMapIntensity: 0.2 }),
+        seamGroove: new THREE.MeshStandardMaterial({ color: cSRGB(0x9a8f82), roughness: 0.75, metalness: 0.05, envMapIntensity: 0.2 }),
+        wallCream: new THREE.MeshStandardMaterial({ color: cSRGB(0xe8d0ae), roughness: 0.82, metalness: 0.02, envMapIntensity: 0.30 }),
+        wallPeach: new THREE.MeshStandardMaterial({ color: cSRGB(0xd89666), roughness: 0.58, metalness: 0.05, envMapIntensity: 0.38 }),
+        wallArchTan: new THREE.MeshStandardMaterial({ color: cSRGB(0xad7148), roughness: 0.64, metalness: 0.04, envMapIntensity: 0.36 }),
+        skirtingTrim: new THREE.MeshStandardMaterial({ color: cSRGB(0xc4a483), roughness: 0.55, metalness: 0.06, envMapIntensity: 0.35 }),
+        ceilingDown: new THREE.MeshStandardMaterial({ color: cSRGB(0xf3efe8), roughness: 0.90, side: THREE.DoubleSide, envMapIntensity: 0.25 }),
+        floorT1: new THREE.MeshStandardMaterial({ map: texFloorT1, bumpMap: texFloorT1, bumpScale: 0.010, roughness: 0.12, metalness: 0.16, envMapIntensity: 0.85 }),
+        floorT2: new THREE.MeshStandardMaterial({ map: texFloorT2, bumpMap: texFloorT2, bumpScale: 0.008, roughness: 0.16, metalness: 0.12, envMapIntensity: 0.72 }),
+        terracotta: new THREE.MeshStandardMaterial({ map: texTerracotta, bumpMap: texTerracotta, bumpScale: 0.016, roughness: 0.74, envMapIntensity: 0.3 }),
+        fishScale: new THREE.MeshStandardMaterial({ map: texFishScale, bumpMap: texFishScale, bumpScale: 0.02, roughness: 0.16, metalness: 0.20, envMapIntensity: 0.80 }),
+        gold: new THREE.MeshStandardMaterial({ color: cSRGB(0xd4a64a), roughness: 0.18, metalness: 0.92, envMapIntensity: 1.35 }),
+        champagneGlass: new THREE.MeshStandardMaterial({ color: cSRGB(0xba8952), roughness: 0.08, metalness: 0.88, envMapIntensity: 1.5 }),
+        chrome: new THREE.MeshStandardMaterial({ color: cSRGB(0xdde4ec), roughness: 0.10, metalness: 0.95, envMapIntensity: 1.45 }),
+        darkWalnut: new THREE.MeshStandardMaterial({ color: cSRGB(0x362014), roughness: 0.54, metalness: 0.06, envMapIntensity: 0.42 }),
+        warmWood: new THREE.MeshStandardMaterial({ color: cSRGB(0x945e36), roughness: 0.56, metalness: 0.05, envMapIntensity: 0.42 }),
+        whiteWood: new THREE.MeshStandardMaterial({ color: cSRGB(0xebe5dc), roughness: 0.55, metalness: 0.05, envMapIntensity: 0.38 }),
+        windowFrame: new THREE.MeshStandardMaterial({ color: cSRGB(0xc4bbb0), roughness: 0.45, metalness: 0.12, envMapIntensity: 0.48 }),
+        windowMullion: new THREE.MeshStandardMaterial({ color: cSRGB(0xf4f1eb), roughness: 0.35, metalness: 0.10, envMapIntensity: 0.45 }),
+        windowGasket: new THREE.MeshStandardMaterial({ color: cSRGB(0x232830), roughness: 0.65, metalness: 0.08 }),
+        windowGlass: new THREE.MeshStandardMaterial({ color: cSRGB(0x7eb6dc), transparent: true, opacity: 0.34, roughness: 0.04, metalness: 0.42, envMapIntensity: 1.85, side: THREE.DoubleSide, depthWrite: false }),
+        edgeLineMat: new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.18 }),
+        flutedCream: new THREE.MeshStandardMaterial({ map: texFluted, bumpMap: texFluted, bumpScale: 0.03, roughness: 0.70, envMapIntensity: 0.35 }),
+        flutedWalnut: new THREE.MeshStandardMaterial({ map: texFlutedWalnut, bumpMap: texFlutedWalnut, bumpScale: 0.03, roughness: 0.60, envMapIntensity: 0.42 }),
+        glassClear: new THREE.MeshStandardMaterial({ color: cSRGB(0x94c9eb), transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.28, envMapIntensity: 1.65, depthWrite: false }),
+        glassFrostBand: new THREE.MeshStandardMaterial({ map: texGlassFrostBand, transparent: true, opacity: 0.84, roughness: 0.34, metalness: 0.08, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 0.5 }),
+        glassFrosted: new THREE.MeshStandardMaterial({ color: cSRGB(0xdce6f0), transparent: true, opacity: 0.68, roughness: 0.48, metalness: 0.06, envMapIntensity: 0.4 }),
+        leatherTan: new THREE.MeshStandardMaterial({ color: cSRGB(0xb5764c), bumpMap: texGrainBump, bumpScale: 0.010, roughness: 0.36, metalness: 0.05, envMapIntensity: 0.50 }),
+        leatherDark: new THREE.MeshStandardMaterial({ color: cSRGB(0x6b442b), bumpMap: texGrainBump, bumpScale: 0.010, roughness: 0.42, metalness: 0.05, envMapIntensity: 0.45 }),
+        fabricCream: new THREE.MeshStandardMaterial({ color: cSRGB(0xebe1d3), bumpMap: texGrainBump, bumpScale: 0.012, roughness: 0.84, metalness: 0.02, envMapIntensity: 0.3 }),
+        fabricTaupe: new THREE.MeshStandardMaterial({ color: cSRGB(0xb38e6d), bumpMap: texGrainBump, bumpScale: 0.012, roughness: 0.76, envMapIntensity: 0.3 }),
+        fabricPastelMint: new THREE.MeshStandardMaterial({ color: cSRGB(0x7fc4bd), roughness: 0.78, envMapIntensity: 0.3 }),
+        fabricNavy: new THREE.MeshStandardMaterial({ color: cSRGB(0x163156), roughness: 0.78, envMapIntensity: 0.3 }),
+        dentalWhite: new THREE.MeshStandardMaterial({ color: cSRGB(0xf4f3ef), roughness: 0.22, metalness: 0.12, envMapIntensity: 0.55 }),
+        marbleWhite: new THREE.MeshStandardMaterial({ color: cSRGB(0xede7dd), roughness: 0.20, metalness: 0.08, envMapIntensity: 0.52 }),
+        marbleOnyxGold: new THREE.MeshStandardMaterial({ map: texMarbleOnyxGold, bumpMap: texMarbleOnyxGold, bumpScale: 0.004, roughness: 0.16, metalness: 0.10, envMapIntensity: 0.68 }),
+        marbleBlack: new THREE.MeshStandardMaterial({ color: cSRGB(0x202429), roughness: 0.26, metalness: 0.20, envMapIntensity: 0.62 }),
+        marbleBrown: new THREE.MeshStandardMaterial({ color: cSRGB(0x9b775b), roughness: 0.28, metalness: 0.10, envMapIntensity: 0.45 }),
+        spaLinen: new THREE.MeshStandardMaterial({ color: cSRGB(0xc9bfb3), bumpMap: texGrainBump, bumpScale: 0.01, roughness: 0.84, envMapIntensity: 0.3 }),
+        stripedDuvet: new THREE.MeshStandardMaterial({ map: texStripedDuvet, bumpMap: texGrainBump, bumpScale: 0.01, roughness: 0.82, envMapIntensity: 0.28 }),
+        botanicalMini: new THREE.MeshStandardMaterial({ map: texBotanicalMini, roughness: 0.4 }),
+        xraySticker: new THREE.MeshStandardMaterial({ map: texXRaySticker, roughness: 0.32 }),
+        stainlessLead: new THREE.MeshStandardMaterial({ color: cSRGB(0x8e9aa6), roughness: 0.28, metalness: 0.78, envMapIntensity: 0.95 }),
+        logoWall: new THREE.MeshStandardMaterial({ map: texLogoWall, emissive: 0xfff5e0, emissiveMap: texLogoWall, emissiveIntensity: 0.25, roughness: 0.35, envMapIntensity: 0.4 }),
+        skyPanel: new THREE.MeshStandardMaterial({ map: texSky, emissive: 0xdbeafe, emissiveMap: texSky, emissiveIntensity: 0.45, roughness: 0.25, envMapIntensity: 0.3 }),
+        worldMapWall: new THREE.MeshStandardMaterial({ map: texWorldMap, emissive: 0xffe4c4, emissiveMap: texWorldMap, emissiveIntensity: 0.14, roughness: 0.45, envMapIntensity: 0.3 }),
+        lotusMural: new THREE.MeshStandardMaterial({ map: texLotusMural, roughness: 0.75, envMapIntensity: 0.3 }),
+        zebraBlind: new THREE.MeshStandardMaterial({ map: texZebra, transparent: true, opacity: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.2 }),
+        tvGlossBlack: new THREE.MeshStandardMaterial({ map: texTVGlossBlack, roughness: 0.08, metalness: 0.45, envMapIntensity: 1.15 }),
+        screenMacOS: new THREE.MeshStandardMaterial({ map: texScreenMacOS, emissive: 0x0f172a, emissiveMap: texScreenMacOS, emissiveIntensity: 0.55, roughness: 0.16, envMapIntensity: 0.7 }),
+        screenDentalArch: new THREE.MeshStandardMaterial({ map: texScreenDentalArch, emissive: 0x0b2538, emissiveMap: texScreenDentalArch, emissiveIntensity: 0.55, roughness: 0.16, envMapIntensity: 0.7 }),
+        screen: new THREE.MeshStandardMaterial({ map: texScreenDentalArch, emissive: 0x0b2538, emissiveMap: texScreenDentalArch, emissiveIntensity: 0.5, roughness: 0.18, envMapIntensity: 0.7 }),
+        lightHalo: new THREE.MeshBasicMaterial({ map: texLightHalo, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+        blueChart: new THREE.MeshStandardMaterial({ map: texBlueChart, roughness: 0.4, envMapIntensity: 0.3 }),
+        contactShadow: new THREE.MeshBasicMaterial({ map: texContactShadow, transparent: true, depthWrite: false }),
+        panoramaCity: new THREE.MeshBasicMaterial({ map: texPanoramaCity, side: THREE.BackSide }),
+        coveWarm: new THREE.MeshBasicMaterial({ color: 0xfde08d }),
+        coveCool: new THREE.MeshBasicMaterial({ color: 0xf1f5f9 }),
         downlightLED: new THREE.MeshBasicMaterial({ color: 0xffffff }),
         uvBlue: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
         uvPurple: new THREE.MeshBasicMaterial({ color: 0xc084fc }),
         redBeacon: new THREE.MeshBasicMaterial({ color: 0xef4444 }),
-        plantGreen: new THREE.MeshStandardMaterial({ color: 0x3f6e43, roughness: 0.75 }),
-        rugGrey: new THREE.MeshStandardMaterial({ color: 0xb0b5bd, roughness: 0.95 }),
+        plantGreen: new THREE.MeshStandardMaterial({ color: cSRGB(0x2f6835), roughness: 0.72, envMapIntensity: 0.3 }),
+        rugGrey: new THREE.MeshStandardMaterial({ color: cSRGB(0x8e959f), roughness: 0.94, envMapIntensity: 0.2 }),
         makeSignMat,
         makePortraitMat
     };
@@ -676,6 +1160,39 @@ function addBox(parent, x1, y1, z1, x2, y2, z2, mat, castShadow = true) {
     mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
+}
+
+// Structural Wall with True Punched Window/Door Cutouts & Dark Slate Top Cut Cap (Matches P01, P21!)
+function addWallWithOpenings(parent, axis, f1, f2, yBase, wallH, spanMin, spanMax, holes, wallMat, MAT) {
+    const sorted = [...holes].sort((a, b) => (a.c - a.w / 2) - (b.c - b.w / 2));
+    let cursor = spanMin;
+
+    function seg(sA, sB, yA, yB, addCap) {
+        if (sB - sA < 0.01 || yB - yA < 0.01) return;
+        const yTop = yBase + wallH;
+        if (axis === 'x') {
+            addBox(parent, sA, yA, f1, sB, yB, f2, wallMat);
+            if (addCap) addBox(parent, sA, yTop - 0.012, f1 - 0.002, sB, yTop + 0.004, f2 + 0.002, MAT.wallCutCap, false);
+        } else {
+            addBox(parent, f1, yA, sA, f2, yB, sB, wallMat);
+            if (addCap) addBox(parent, f1 - 0.002, yTop - 0.012, sA, f2 + 0.002, yTop + 0.004, sB, MAT.wallCutCap, false);
+        }
+    }
+
+    sorted.forEach(h => {
+        const s1 = h.c - h.w / 2;
+        const s2 = h.c + h.w / 2;
+        seg(cursor, s1, yBase, yBase + wallH, true);
+        if (h.y1 > 0.02) seg(s1, s2, yBase, yBase + h.y1, false);
+        if (h.y2 < wallH - 0.02) seg(s1, s2, yBase + h.y2, yBase + wallH, true);
+        cursor = s2;
+    });
+    seg(cursor, spanMax, yBase, yBase + wallH, true);
+}
+
+// Add Architectural Slate Cut-Caps onto Solid Room-Height Walls
+function addWallCutCap(parent, x1, z1, x2, z2, yTop, MAT) {
+    addBox(parent, x1, yTop - 0.012, z1, x2, yTop + 0.004, z2, MAT.wallCutCap, false);
 }
 
 function addBeveledBox(parent, cx, cy, cz, w, h, d, r, mat, bevel = 0.015) {
@@ -761,10 +1278,15 @@ function buildCofferedCeiling(ceilingGroup, x1, z1, x2, z2, yBottom, coffers, do
         const tube = new THREE.Mesh(new THREE.TubeGeometry(loopCurve, 64, 0.024, 6, true), tubeMat);
         ceilingGroup.add(tube);
 
-        // Optional Center Disc Light or Fan Placeholder
+        // Optional Center Disc Light with Subtle Ceiling Pool Halo
         if (c.centerDisc) {
-            addCyl(ceilingGroup, c.cx, coveY - 0.015, c.cz, c.centerDiscR || 0.24, c.centerDiscR || 0.24, 0.025, MAT.downlightLED, 24, false);
-            addCyl(ceilingGroup, c.cx, coveY - 0.01, c.cz, (c.centerDiscR || 0.24) + 0.03, (c.centerDiscR || 0.24) + 0.03, 0.02, MAT.gold, 24, false);
+            const dr = c.centerDiscR || 0.24;
+            addCyl(ceilingGroup, c.cx, coveY - 0.015, c.cz, dr, dr, 0.025, MAT.downlightLED, 24, false);
+            addCyl(ceilingGroup, c.cx, coveY - 0.01, c.cz, dr + 0.03, dr + 0.03, 0.02, MAT.gold, 24, false);
+            const discHalo = new THREE.Mesh(new THREE.PlaneGeometry(dr * 4.5, dr * 4.5), MAT.lightHalo);
+            discHalo.rotation.x = Math.PI / 2;
+            discHalo.position.set(c.cx, coveY - 0.022, c.cz);
+            ceilingGroup.add(discHalo);
         }
         if (c.isSky) {
             // Gold trim around sky panel
@@ -774,11 +1296,15 @@ function buildCofferedCeiling(ceilingGroup, x1, z1, x2, z2, yBottom, coffers, do
         }
     });
 
-    // Recessed Round Downlights
+    // Recessed Round Downlights + Soft Radial Light Pools
     downlights.forEach(pt => {
         const [dx, dz] = pt;
         addCyl(ceilingGroup, dx, yBottom - 0.008, dz, 0.095, 0.095, 0.014, MAT.dentalWhite, 16, false);
         addCyl(ceilingGroup, dx, yBottom - 0.011, dz, 0.068, 0.068, 0.010, MAT.downlightLED, 16, false);
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), MAT.lightHalo);
+        halo.rotation.x = Math.PI / 2;
+        halo.position.set(dx, yBottom - 0.016, dz);
+        ceilingGroup.add(halo);
     });
 }
 
@@ -789,25 +1315,48 @@ function addFlushLEDLoop(ceilingGroup, cx, y, cz, w, d, r, mat) {
     ceilingGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.028, 8, true), mat));
 }
 
-// Curved Glass Partition Wall + Gold U-Channels + Privacy Frosting (P02, P06, P08)
+// Soft Floor Contact Shadow Decal Helper
+function addContactShadow(parent, cx, floorY, cz, w, d, MAT) {
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT.contactShadow);
+    plane.rotation.x = -Math.PI / 2;
+    plane.position.set(cx, floorY + 0.004, cz);
+    parent.add(plane);
+    return plane;
+}
+
+// Curved Glass Partition Wall + Gold U-Channels (100% Aligned Parametric Arc!)
 function addCurvedGlassWall(parent, cx, yBase, cz, radius, height, startAngle, endAngle, MAT) {
-    const arcLen = Math.abs(endAngle - startAngle);
-    const geom = new THREE.CylinderGeometry(radius, radius, height, 24, 1, true, startAngle, arcLen);
+    // Parametric angles where angle=0 is +X, +PI/2 is +Z, PI is -X, 1.5*PI is -Z
+    const segs = 24;
+    const glassPts = [];
+    for (let i = 0; i <= segs; i++) {
+        const a = startAngle + (endAngle - startAngle) * (i / segs);
+        glassPts.push(new THREE.Vector3(cx + Math.cos(a) * radius, yBase + height / 2, cz + Math.sin(a) * radius));
+    }
+    // Build curved glass strip via extruded arc band so angle math matches 100% identically!
+    const arcShape = new THREE.Shape();
+    const ccw = endAngle < startAngle;
+    // Remember rotateX(-PI/2) flips Y -> -Z, so negate angle for 2D Shape!
+    arcShape.absarc(0, 0, radius + 0.009, -startAngle, -endAngle, !ccw);
+    arcShape.absarc(0, 0, radius - 0.009, -endAngle, -startAngle, ccw);
+    arcShape.closePath();
+    const gGeom = new THREE.ExtrudeGeometry(arcShape, { depth: height - 0.06, bevelEnabled: false, curveSegments: 24 });
+    gGeom.rotateX(-Math.PI / 2);
     const glassMat = MAT.glassClear.clone();
     glassMat.side = THREE.DoubleSide;
-    const mesh = new THREE.Mesh(geom, glassMat);
-    mesh.position.set(cx, yBase + height / 2, cz);
+    const mesh = new THREE.Mesh(gGeom, glassMat);
+    mesh.position.set(cx, yBase + 0.03, cz);
     parent.add(mesh);
 
-    // Top & Bottom Gold Metal Tracks along Curve
-    [yBase + 0.025, yBase + height - 0.025].forEach(ty => {
-        const trackGeom = new THREE.TorusGeometry(radius, 0.028, 8, 24, arcLen);
-        trackGeom.rotateX(Math.PI / 2);
-        // Align CylinderGeometry angle convention to TorusGeometry
-        const track = new THREE.Mesh(trackGeom, MAT.gold);
-        track.position.set(cx, ty, cz);
-        track.rotation.y = -endAngle + Math.PI / 2;
-        parent.add(track);
+    // Identical top & bottom gold aluminum U-channels using same parametric arc points!
+    [yBase + 0.022, yBase + height - 0.022].forEach(ty => {
+        const trackPts = [];
+        for (let i = 0; i <= segs; i++) {
+            const a = startAngle + (endAngle - startAngle) * (i / segs);
+            trackPts.push(new THREE.Vector3(cx + Math.cos(a) * radius, ty, cz + Math.sin(a) * radius));
+        }
+        const curve = new THREE.CatmullRomCurve3(trackPts, false);
+        parent.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.025, 8, false), MAT.gold));
     });
 }
 
@@ -864,16 +1413,20 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
     frameGroup.rotation.y = rotY;
     parent.add(frameGroup);
 
-    // Optional Hanging / Overhead Sign Plaque
+    // Solid 3cm Overhead Door Signage Plaque (Flush Front & Back Decals, zero floating gap!)
     if (cfg.sign) {
         const signMat = MAT.makeSignMat(cfg.sign);
-        const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.24), signMat);
-        signMesh.position.set(0, h + 0.24, 0.08);
-        frameGroup.add(signMesh);
-        const signBack = signMesh.clone();
+        const plaqueG = new THREE.Group();
+        plaqueG.position.set(0, h + 0.20, 0);
+        addBox(plaqueG, -0.49, -0.115, -0.016, 0.49, 0.115, 0.016, MAT.gold, false);
+        const signFront = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.22), signMat);
+        signFront.position.z = 0.019;
+        plaqueG.add(signFront);
+        const signBack = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.22), signMat);
         signBack.rotation.y = Math.PI;
-        signBack.position.z = -0.08;
-        frameGroup.add(signBack);
+        signBack.position.z = -0.019;
+        plaqueG.add(signBack);
+        frameGroup.add(plaqueG);
     }
 
     // Pivot Group placed at Hinge Edge for Swing, or Center for Sliding
@@ -936,22 +1489,34 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
         addBox(leaf, -w / 2, h - 0.14, -0.025, w / 2, h, 0.025, MAT.darkWalnut);
         addBox(leaf, handleX - 0.06, 0.98, -0.05, handleX + 0.02, 1.02, 0.05, MAT.chrome, false);
     } else if (cfg.style === 'lead-sliding') {
-        // Brushed Steel Lead-Lined X-Ray Door (P18, P19)
+        // Brushed Steel Lead-Lined X-Ray Door with Dual Vision Panes & Trefoil Sticker (P18, P19)
         hitMesh = addBox(leaf, -w / 2, 0.01, -0.03, w / 2, h, 0.03, MAT.stainlessLead);
+        // Perimeter stainless border frame
+        addBox(leaf, -w / 2, 0, -0.036, -w / 2 + 0.04, h, 0.036, MAT.chrome, false);
+        addBox(leaf, w / 2 - 0.04, 0, -0.036, w / 2, h, 0.036, MAT.chrome, false);
         // Top sliding rail
         addBox(frameGroup, -w * 0.6, h + 0.02, -0.05, w * 1.4, h + 0.09, 0.05, MAT.chrome, false);
-        // Lead glass vision window
-        addBox(leaf, -0.15, 1.25, -0.035, 0.15, 1.55, 0.035, MAT.glassClear, false);
-        // Yellow radiation trefoil sticker
-        const trefoilMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-        addBox(leaf, -0.14, 1.62, -0.034, 0.14, 1.88, 0.034, trefoilMat, false);
-        // Gold vertical handle
-        addCyl(leaf, handleX, 0.85, 0.055, 0.016, 0.016, 0.45, MAT.gold, 10, false);
-        // Red Warning Light above frame
-        addCyl(frameGroup, 0, h + 0.42, -0.08, 0.045, 0.045, 0.08, MAT.redBeacon, 12, false);
+        // Upper Warning Sticker (Yellow Trefoil X-RAY) + Lower Lead Vision Viewport (P18)
+        const stickerF = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), MAT.xraySticker);
+        stickerF.position.set(0, 1.72, 0.034);
+        leaf.add(stickerF);
+        const stickerB = stickerF.clone();
+        stickerB.rotation.y = Math.PI;
+        stickerB.position.z = -0.034;
+        leaf.add(stickerB);
+        addBox(leaf, -0.13, 1.24, -0.038, 0.13, 1.52, 0.038, MAT.glassClear, false);
+        addBox(leaf, -0.15, 1.22, -0.034, 0.15, 1.54, 0.034, MAT.chrome, false);
+        // Tall vertical gold grab handles both sides
+        [-0.055, 0.055].forEach(hz => {
+            addCyl(leaf, handleX, 0.78, hz, 0.016, 0.016, 0.56, MAT.gold, 10, false);
+        });
+        // Red Warning Beacon Light above frame
+        addBox(frameGroup, -0.05, h + 0.36, -0.09, 0.05, h + 0.41, -0.03, MAT.dentalWhite, false);
+        addCyl(frameGroup, 0, h + 0.41, -0.06, 0.038, 0.045, 0.075, MAT.redBeacon, 14, false);
     }
 
-    // Make ALL sub-meshes inside leaf clickable for opening/closing!
+    // Store flat integer doorIdx in userData (prevents circular JSON/clone errors during OBJ/GLTF export)
+    const doorIdx = interactiveDoors.length;
     const doorObj = {
         pivot,
         mode: cfg.mode || 'swing',
@@ -966,7 +1531,7 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
 
     leaf.traverse(child => {
         if (child.isMesh) {
-            child.userData = { isDoor: true, doorRef: doorObj };
+            child.userData = { isDoor: true, doorIdx: doorIdx };
             doorObj.meshes.push(child);
         }
     });
@@ -974,34 +1539,42 @@ function addArchitecturalDoor(parent, interactiveDoors, cfg, MAT) {
     return doorObj;
 }
 
-// Multi-pane White Painted Casement Window (P31, P35, P38, P44, P45)
+// Multi-pane Architectural Glazed Casement Window with Dark Rubber Gasket, Champagne Stone Sill & Sky-Reflective Glass (P31, P35, P38, P44, P45)
 function addWhiteCasementWindow(parent, cx, yBottom, cz, width, height, rotY, panesX = 2, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, yBottom, cz);
     g.rotation.y = rotY;
 
-    // Outer white frame & sill
-    addBox(g, -width / 2 - 0.06, -0.04, -0.13, width / 2 + 0.06, 0.04, 0.13, MAT.whiteWood);
-    addBox(g, -width / 2 - 0.04, height - 0.04, -0.11, width / 2 + 0.04, height + 0.04, 0.11, MAT.whiteWood);
-    addBox(g, -width / 2 - 0.04, 0, -0.11, -width / 2 + 0.04, height, 0.11, MAT.whiteWood);
-    addBox(g, width / 2 - 0.04, 0, -0.11, width / 2 + 0.04, height, 0.11, MAT.whiteWood);
+    // Outer Champagne-Stone Casing Frame & Deep Window Sill (Clearly separated from wall!)
+    addBox(g, -width / 2 - 0.06, -0.045, -0.14, width / 2 + 0.06, 0.035, 0.14, MAT.windowFrame);
+    addBox(g, -width / 2 - 0.04, height - 0.035, -0.12, width / 2 + 0.04, height + 0.04, 0.12, MAT.windowFrame);
+    addBox(g, -width / 2 - 0.045, 0, -0.12, -width / 2 + 0.035, height, 0.12, MAT.windowFrame);
+    addBox(g, width / 2 - 0.035, 0, -0.12, width / 2 + 0.045, height, 0.12, MAT.windowFrame);
 
-    // Glass sheet
-    const glass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, height - 0.08, 0.015), MAT.glassClear);
+    // Thin dark EPDM glazing gasket seal around perimeter (Creates crisp shadow outline around glass)
+    addBox(g, -width / 2 + 0.032, 0.032, -0.03, width / 2 - 0.032, 0.052, 0.03, MAT.windowGasket, false);
+    addBox(g, -width / 2 + 0.032, height - 0.052, -0.03, width / 2 - 0.032, height - 0.032, 0.03, MAT.windowGasket, false);
+    addBox(g, -width / 2 + 0.032, 0.032, -0.03, -width / 2 + 0.052, height - 0.032, 0.03, MAT.windowGasket, false);
+    addBox(g, width / 2 - 0.052, 0.032, -0.03, width / 2 - 0.032, height - 0.032, 0.03, MAT.windowGasket, false);
+
+    // Transparent Sky-Blue Tinted Reflective Architectural Glass Sheet
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(width - 0.09, height - 0.09, 0.014), MAT.windowGlass);
     glass.position.y = height / 2;
     g.add(glass);
 
-    // Vertical & horizontal mullions splitting each bay into 2x3 panes
+    // Crisp Inner Painted Mullions splitting each bay into 2x3 panes + Silver Handle
     const totalCols = panesX * 2;
     for (let i = 1; i < totalCols; i++) {
         const px = -width / 2 + (i * width) / totalCols;
-        const thick = (i % 2 === 0) ? 0.032 : 0.016;
-        addBox(g, px - thick, 0.04, -0.025, px + thick, height - 0.04, 0.025, MAT.whiteWood, false);
+        const thick = (i % 2 === 0) ? 0.030 : 0.015;
+        addBox(g, px - thick, 0.04, -0.024, px + thick, height - 0.04, 0.024, MAT.windowMullion, false);
     }
     [0.33, 0.66].forEach(f => {
         const py = f * height;
-        addBox(g, -width / 2 + 0.04, py - 0.016, -0.025, width / 2 - 0.04, py + 0.016, 0.025, MAT.whiteWood, false);
+        addBox(g, -width / 2 + 0.04, py - 0.015, -0.024, width / 2 - 0.04, py + 0.015, 0.024, MAT.windowMullion, false);
     });
+    // Tiny chrome casement lock lever on center mullion
+    addBox(g, -0.015, height * 0.42, 0.025, 0.015, height * 0.50, 0.042, MAT.chrome, false);
 
     parent.add(g);
     return g;
@@ -1025,13 +1598,27 @@ function addArchWallNiche(parent, cx, yBottom, cz, width, height, depth, rotY, f
     s.closePath();
 
     const archGeom = new THREE.ExtrudeGeometry(s, { depth: depth, bevelEnabled: false, curveSegments: 16 });
-    const archMesh = new THREE.Mesh(archGeom, fillMat);
+    const baseMat = (fillMat === MAT.worldMapWall) ? MAT.wallArchTan : fillMat;
+    const archMesh = new THREE.Mesh(archGeom, baseMat);
     g.add(archMesh);
 
+    if (fillMat === MAT.worldMapWall) {
+        const mapPlane = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.14, height - 0.32), MAT.worldMapWall);
+        mapPlane.position.set(0, height * 0.46, depth + 0.004);
+        g.add(mapPlane);
+    }
+
     if (ledMat) {
-        const pts = s.getPoints(32).map(p => new THREE.Vector3(p.x, p.y, depth + 0.008));
+        const archPath = new THREE.Path();
+        archPath.moveTo(-hw, 0.02);
+        archPath.lineTo(-hw, height - r);
+        archPath.quadraticCurveTo(-hw, height, -hw + r, height);
+        archPath.lineTo(hw - r, height);
+        archPath.quadraticCurveTo(hw, height, hw, height - r);
+        archPath.lineTo(hw, 0.02);
+        const pts = archPath.getPoints(44).map(p => new THREE.Vector3(p.x, p.y, depth + 0.008));
         const curve = new THREE.CatmullRomCurve3(pts, false);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 0.016, 6, false), ledMat));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 56, 0.015, 6, false), ledMat));
     }
 
     parent.add(g);
@@ -1048,10 +1635,10 @@ function buildCurvedReceptionCounter(parent, cx, cy, cz, rotY, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // Sweeping curved arc desk shape
+    // Sweeping curved arc desk shape facing -Z in local coords (center of arc behind counter at +Z)
     const rOut = 2.05, rIn = 1.48;
     const sweep = Math.PI * 0.56;
-    const aStart = -sweep / 2, aEnd = sweep / 2;
+    const aStart = Math.PI * 0.5 - sweep / 2, aEnd = Math.PI * 0.5 + sweep / 2;
 
     function makeArcShape(ri, ro, a0, a1) {
         const s = new THREE.Shape();
@@ -1061,8 +1648,8 @@ function buildCurvedReceptionCounter(parent, cx, cy, cz, rotY, MAT) {
         return s;
     }
 
-    // Center offset so arc bulges toward +Z (front of desk)
-    const arcCenterZ = -1.65;
+    // Because rotateX(-PI/2) maps 2D +Y -> 3D -Z, placing arcCenterZ = +1.70 makes convex front curve sit neatly at Z = -0.35!
+    const arcCenterZ = 1.70;
 
     // 1. Lower recessed champagne kickplate + warm floor glow
     const plinthG = new THREE.ExtrudeGeometry(makeArcShape(rIn + 0.08, rOut - 0.06, aStart, aEnd), { depth: 0.34, bevelEnabled: false, curveSegments: 32 });
@@ -1072,13 +1659,19 @@ function buildCurvedReceptionCounter(parent, cx, cy, cz, rotY, MAT) {
     plinth.castShadow = true; plinth.receiveShadow = true;
     g.add(plinth);
 
-    // 2. Main curved marble body (Y: 0.34 .. 1.05)
+    // 2. Main curved marble body (Gold-veined white Onyx stone Y: 0.34 .. 1.05, P02)
     const bodyG = new THREE.ExtrudeGeometry(makeArcShape(rIn, rOut, aStart, aEnd), { depth: 0.72, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, curveSegments: 36 });
     bodyG.rotateX(-Math.PI / 2);
-    const body = new THREE.Mesh(bodyG, MAT.marbleWhite);
+    const body = new THREE.Mesh(bodyG, MAT.marbleOnyxGold);
     body.position.set(0, 0.34, arcCenterZ);
     body.castShadow = true; body.receiveShadow = true;
     g.add(body);
+    // Warm recessed under-kickplate LED strip casting soft amber glow onto marble floor (P02)
+    const kickGlowG = new THREE.ExtrudeGeometry(makeArcShape(rOut - 0.04, rOut - 0.01, aStart, aEnd), { depth: 0.025, bevelEnabled: false, curveSegments: 32 });
+    kickGlowG.rotateX(-Math.PI / 2);
+    const kickGlow = new THREE.Mesh(kickGlowG, MAT.coveWarm);
+    kickGlow.position.set(0, 0.005, arcCenterZ);
+    g.add(kickGlow);
 
     // 3. Curved gold reveal bands
     [0.34, 0.72, 1.05].forEach(ry => {
@@ -1089,49 +1682,70 @@ function buildCurvedReceptionCounter(parent, cx, cy, cz, rotY, MAT) {
         g.add(band);
     });
 
-    // 4. Sculpted 3D Shield Tooth Emblem on Right-Front Curve (P02)
+    // 4. Sculpted 3D Shield Tooth Emblem on RIGHT-Front Wing (+X) & "DENTAL CLINIC" Badge on LEFT-Front Wing (-X) (P02!)
     const shieldG = new THREE.Group();
-    const shieldAngle = 0.28;
-    shieldG.position.set(Math.sin(shieldAngle) * (rOut + 0.04), 0.56, arcCenterZ + Math.cos(shieldAngle) * (rOut + 0.04));
-    shieldG.rotation.y = shieldAngle;
+    const shieldAngle = 0.36; // +X right wing of front marble arc facing -Z lobby
+    shieldG.position.set(Math.sin(shieldAngle) * (rOut + 0.03), 0.56, arcCenterZ - Math.cos(shieldAngle) * (rOut + 0.03));
+    shieldG.rotation.y = Math.PI - shieldAngle;
 
     const sShape = new THREE.Shape();
-    sShape.moveTo(0, -0.42);
-    sShape.bezierCurveTo(0.32, -0.28, 0.36, 0.05, 0.34, 0.36);
-    sShape.lineTo(0, 0.44);
-    sShape.lineTo(-0.34, 0.36);
-    sShape.bezierCurveTo(-0.36, 0.05, -0.32, -0.28, 0, -0.42);
+    sShape.moveTo(0, -0.40);
+    sShape.bezierCurveTo(0.30, -0.26, 0.34, 0.05, 0.32, 0.34);
+    sShape.lineTo(0, 0.42);
+    sShape.lineTo(-0.32, 0.34);
+    sShape.bezierCurveTo(-0.34, 0.05, -0.30, -0.26, 0, -0.40);
 
-    const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(sShape, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012 }), MAT.gold);
+    const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(sShape, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012 }), MAT.gold);
     shieldG.add(rim);
 
-    // Tooth relief inside shield
+    // Symmetrical 3D Tooth Relief inside Shield
     const tShape = new THREE.Shape();
-    tShape.moveTo(-0.14, 0.14);
-    tShape.bezierCurveTo(-0.24, 0.24, -0.24, -0.02, -0.14, -0.22);
-    tShape.bezierCurveTo(-0.08, -0.30, -0.02, -0.12, 0, -0.12);
-    tShape.bezierCurveTo(0.02, -0.12, 0.08, -0.30, 0.14, -0.22);
-    tShape.bezierCurveTo(0.24, -0.02, 0.24, 0.24, 0.14, 0.14);
-    tShape.bezierCurveTo(0.05, 0.10, -0.05, 0.10, -0.14, 0.14);
-    const toothRelief = new THREE.Mesh(new THREE.ExtrudeGeometry(tShape, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008 }), MAT.coveWarm);
-    toothRelief.position.z = 0.065;
+    tShape.moveTo(0, 0.16);
+    tShape.bezierCurveTo(-0.10, 0.24, -0.22, 0.18, -0.20, 0.02);
+    tShape.bezierCurveTo(-0.18, -0.12, -0.13, -0.26, -0.08, -0.26);
+    tShape.bezierCurveTo(-0.04, -0.26, -0.02, -0.12, 0, -0.12);
+    tShape.bezierCurveTo(0.02, -0.12, 0.04, -0.26, 0.08, -0.26);
+    tShape.bezierCurveTo(0.13, -0.26, 0.18, -0.12, 0.20, 0.02);
+    tShape.bezierCurveTo(0.22, 0.18, 0.10, 0.24, 0, 0.16);
+    const toothRelief = new THREE.Mesh(new THREE.ExtrudeGeometry(tShape, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006 }), MAT.coveWarm);
+    toothRelief.position.z = 0.055;
     shieldG.add(toothRelief);
     g.add(shieldG);
 
-    // 5. Golden vase & bouquet on counter + 2 iMacs + 2 white swivel task chairs behind
-    addCyl(g, 0.85, 1.07, -0.1, 0.09, 0.07, 0.26, MAT.glassClear, 16);
-    for (let b = 0; b < 7; b++) {
-        const ang = (b / 7) * Math.PI * 2;
-        addCyl(g, 0.85 + Math.cos(ang) * 0.12, 1.32, -0.1 + Math.sin(ang) * 0.12, 0.08, 0.04, 0.12, MAT.gold, 8);
-    }
-    [-0.55, 0.15].forEach(mx => {
-        addBox(g, mx - 0.06, 1.07, -0.22, mx + 0.06, 1.09, -0.1, MAT.chrome, false);
-        addBox(g, mx - 0.02, 1.09, -0.19, mx + 0.02, 1.24, -0.16, MAT.chrome, false);
-        addBox(g, mx - 0.26, 1.18, -0.16, mx + 0.26, 1.50, -0.13, MAT.screen);
-    });
+    // "DENTAL CLINIC" Gold Badge Flush on LEFT-Front Wing (-X) completely separated from Shield
+    const dcAngle = -0.36;
+    const dcMat = MAT.makeSignMat('DENTAL CLINIC', 'rgba(0,0,0,0)', '#d1a858');
+    const dcPlaque = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.24), dcMat);
+    dcPlaque.position.set(Math.sin(dcAngle) * (rOut + 0.025), 0.62, arcCenterZ - Math.cos(dcAngle) * (rOut + 0.025));
+    dcPlaque.rotation.y = Math.PI - dcAngle;
+    g.add(dcPlaque);
 
-    buildOfficeSwivelChair(g, -0.55, 0, -0.68, 0, MAT.fabricCream, MAT);
-    buildOfficeSwivelChair(g, 0.25, 0, -0.68, 0, MAT.fabricCream, MAT);
+    // 5. Delicate clear glass flower vase moved cleanly to FAR RIGHT (+1.32) away from wall logo + 2 low iMacs + 2 white swivel task chairs
+    addContactShadow(g, 0, 0, 0.05, 4.2, 2.1, MAT);
+    addCyl(g, 1.32, 1.07, 0.22, 0.065, 0.085, 0.20, MAT.glassClear, 18);
+    for (let b = 0; b < 8; b++) {
+        const ang = (b / 8) * Math.PI * 2;
+        const stem = addCyl(g, 1.32, 1.22, 0.22, 0.004, 0.004, 0.26, MAT.gold, 6, false);
+        stem.rotation.z = Math.cos(ang) * 0.40;
+        stem.rotation.x = Math.sin(ang) * 0.40;
+        const leafCluster = new THREE.Mesh(new THREE.IcosahedronGeometry(0.045, 1), MAT.gold);
+        leafCluster.position.set(1.32 + Math.cos(ang) * 0.11, 1.42 + (b % 3) * 0.03, 0.22 + Math.sin(ang) * 0.11);
+        g.add(leafCluster);
+    }
+    [-0.45, 0.35].forEach(mx => {
+        // Low-profile iMac + wireless white keyboards, mice & reception desk card holder (P02)
+        addBox(g, mx - 0.05, 1.07, -0.03, mx + 0.05, 1.085, 0.07, MAT.chrome, false);
+        addBox(g, mx - 0.018, 1.085, 0.015, mx + 0.018, 1.19, 0.04, MAT.chrome, false);
+        addBox(g, mx - 0.22, 1.14, 0.02, mx + 0.22, 1.41, 0.038, MAT.chrome);
+        addBox(g, mx - 0.205, 1.155, 0.038, mx + 0.205, 1.395, 0.042, MAT.screenMacOS, false);
+        addBox(g, mx - 0.14, 1.07, 0.12, mx + 0.08, 1.082, 0.20, MAT.dentalWhite, false); // Keyboard
+        addBox(g, mx + 0.12, 1.07, 0.13, mx + 0.17, 1.084, 0.19, MAT.dentalWhite, false); // Mouse
+    });
+    // Desk Brochure/Stand holder on far left wing (-1.28)
+    addBox(g, -1.34, 1.07, 0.16, -1.20, 1.24, 0.22, MAT.gold, false);
+
+    buildOfficeSwivelChair(g, -0.45, 0, 0.56, Math.PI, MAT.fabricCream, MAT);
+    buildOfficeSwivelChair(g, 0.35, 0, 0.56, Math.PI, MAT.fabricCream, MAT);
 
     parent.add(g);
     return g;
@@ -1198,7 +1812,7 @@ function buildCafeGoldChair(parent, cx, cy, cz, rotY, upholsteryMat, MAT) {
     g.add(backMesh);
 
     // Gold vertical back supports
-    [-0.14, 0.14].forEach(bx => addCyl(g, bx, 0.45, -0.18, 0.012, 0.18, MAT.gold, 8, false));
+    [-0.14, 0.14].forEach(bx => addCyl(g, bx, 0.45, -0.18, 0.012, 0.012, 0.18, MAT.gold, 8, false));
 
     parent.add(g);
     return g;
@@ -1231,9 +1845,10 @@ function buildCafeTableSet(parent, cx, cy, cz, chairAngleOffset, MAT) {
     addBox(g, -0.16, 0.75, -0.10, 0.16, 0.762, 0.12, MAT.chrome, false);
     const screen = addBox(g, -0.16, 0.76, -0.11, 0.16, 0.96, -0.098, MAT.chrome, false);
     screen.rotation.x = -0.22;
-    addBox(g, -0.145, 0.78, -0.095, 0.145, 0.94, -0.092, MAT.screen, false).rotation.x = -0.22;
+    addBox(g, -0.145, 0.78, -0.095, 0.145, 0.94, -0.092, MAT.screenMacOS, false).rotation.x = -0.22;
 
-    // 3 Curved-Back Beige Cafe Chairs arranged evenly around table
+    // 3 Curved-Back Beige Cafe Chairs arranged evenly around table + floor contact shadow
+    addContactShadow(g, 0, 0, 0, 1.9, 1.9, MAT);
     for (let i = 0; i < 3; i++) {
         const a = chairAngleOffset + (i * Math.PI * 2) / 3;
         buildCafeGoldChair(g, Math.cos(a) * 0.66, 0, Math.sin(a) * 0.66, Math.atan2(-Math.cos(a), -Math.sin(a)), MAT.leatherTan, MAT);
@@ -1249,7 +1864,8 @@ function buildBarrelArmchair(parent, cx, cy, cz, rotY, fabricMat, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // Thick round seat cushion
+    // Thick round seat cushion + floor contact shadow
+    addContactShadow(g, 0, 0, 0, 1.05, 1.05, MAT);
     addCyl(g, 0, 0.06, 0, 0.40, 0.39, 0.34, fabricMat, 24);
     addCyl(g, 0, 0.0, 0, 0.36, 0.36, 0.06, MAT.darkWalnut, 20);
 
@@ -1292,7 +1908,8 @@ function buildSofa(parent, cx, cy, cz, rotY, len, pillowMat, MAT) {
     // Back frame
     addBeveledBox(g, 0, 0.26, -0.35, len, 0.60, 0.16, 0.05, MAT.fabricCream, 0.02);
 
-    // Angled Throw Pillows
+    // Soft contact shadow + Angled Throw Pillows
+    addContactShadow(g, 0, 0, 0, len + 0.3, 1.15, MAT);
     [[-len / 2 + 0.34, 0.28], [len / 2 - 0.34, -0.28]].forEach(([px, rz]) => {
         const p = addBeveledBox(g, px, 0.45, -0.10, 0.34, 0.34, 0.11, 0.05, pillowMat, 0.02);
         p.rotation.x = -0.35;
@@ -1303,86 +1920,136 @@ function buildSofa(parent, cx, cy, cz, rotY, len, pillowMat, MAT) {
     return g;
 }
 
-// ULTRA-DETAILED SCULPTED DENTAL UNIT (P10-13, P24-26, P31-33)
+// ULTRA-DETAILED ANATOMICALLY ACCURATE DENTAL UNIT (Sirona/Osstem 24-11 Match: P11, P12, P31, P32)
 function buildSculptedDentalUnit(parent, cx, cy, cz, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // 1. Streamlined Floor Base Plate + Lifting Pantograph
-    addBeveledBox(g, 0, 0, 0, 0.62, 0.08, 1.38, 0.22, MAT.dentalWhite, 0.015);
-    const liftArm = addBox(g, -0.12, 0.08, -0.15, 0.12, 0.46, 0.15, MAT.dentalWhite);
-    liftArm.rotation.x = -0.2;
+    // 1. Contoured Die-Cast Pedestal Base + Chrome Collar + Lifting Pantograph Shroud
+    addContactShadow(g, 0, 0, 0, 1.95, 2.25, MAT);
+    addBeveledBox(g, 0, 0, 0.04, 0.58, 0.055, 1.32, 0.24, MAT.dentalWhite, 0.014);
+    addBeveledBox(g, 0, 0.055, 0.08, 0.34, 0.03, 0.56, 0.14, MAT.chrome, 0.006);
+    const liftCol = addBeveledBox(g, 0, 0.08, 0.04, 0.26, 0.38, 0.34, 0.08, MAT.dentalWhite, 0.01);
+    liftCol.rotation.x = -0.18;
+    addCyl(g, 0, 0.35, 0.02, 0.11, 0.12, 0.10, MAT.marbleBlack, 18); // Telescopic bellows collar
 
-    // 2. Sculpted Contoured Cushion Chair (Beige/Tan Cowhide Leather 24-11)
-    // Seat pan
-    addBeveledBox(g, 0, 0.48, 0.0, 0.56, 0.12, 0.58, 0.12, MAT.leatherTan, 0.03);
-    // Reclined Anatomical Backrest (tapered upper back)
+    // 2. Sculpted 4-Section Ergonomic Caramel Leather Chair (Tapered Back + Seamless Cradle + Calfrest)
+    // Contoured pelvic bucket seat
+    const seat = addBeveledBox(g, 0, 0.45, 0.02, 0.54, 0.10, 0.52, 0.12, MAT.leatherTan, 0.028);
+    seat.rotation.x = 0.08;
+    addBeveledBox(g, 0, 0.42, 0.02, 0.50, 0.04, 0.48, 0.10, MAT.dentalWhite, 0.008); // Structural under-shell
+
+    // Reclined ergonomic lumbar & tapered shoulder backrest
     const backG = new THREE.Group();
-    backG.position.set(0, 0.54, 0.26);
-    backG.rotation.x = -0.45;
-    addBeveledBox(backG, 0, 0.34, 0, 0.50, 0.68, 0.10, 0.14, MAT.leatherTan, 0.025);
-    // Headrest on chrome slider bar
-    addCyl(backG, 0, 0.68, 0, 0.02, 0.02, 0.14, MAT.chrome, 10, false);
-    addBeveledBox(backG, 0, 0.85, 0.03, 0.26, 0.18, 0.08, 0.06, MAT.leatherTan, 0.02);
+    backG.position.set(0, 0.50, 0.25);
+    backG.rotation.x = -0.44;
+    addBeveledBox(backG, 0, 0.16, 0.01, 0.50, 0.32, 0.095, 0.12, MAT.leatherTan, 0.024); // Wide lower lumbar
+    addBeveledBox(backG, 0, 0.46, 0.01, 0.42, 0.38, 0.085, 0.12, MAT.leatherTan, 0.022); // Tapered upper shoulder
+    addBeveledBox(backG, 0, 0.36, -0.02, 0.40, 0.56, 0.045, 0.10, MAT.dentalWhite, 0.01); // White rear shell
+    // Double-jointed chrome slide bar & contoured butterfly U-headrest
+    addCyl(backG, 0, 0.65, 0.01, 0.016, 0.016, 0.16, MAT.chrome, 10, false);
+    addBeveledBox(backG, 0, 0.83, 0.045, 0.25, 0.16, 0.075, 0.06, MAT.leatherTan, 0.02);
     g.add(backG);
 
-    // Articulated Legrest + Protective Clear Foot Cover
+    // Waterfall knee-joint & angled calfrest wrapped in snug protective clear foot cover (stays low, clear of delivery tray!)
     const legG = new THREE.Group();
-    legG.position.set(0, 0.50, -0.26);
-    legG.rotation.x = 0.38;
-    addBeveledBox(legG, 0, -0.24, -0.18, 0.50, 0.52, 0.10, 0.12, MAT.leatherTan, 0.025);
-    addBeveledBox(legG, 0, -0.42, -0.14, 0.48, 0.18, 0.11, 0.08, MAT.glassFrostBand, 0.01);
+    legG.position.set(0, 0.44, -0.23);
+    legG.rotation.x = -0.52;
+    addBeveledBox(legG, 0, -0.22, -0.04, 0.48, 0.42, 0.09, 0.10, MAT.leatherTan, 0.022);
+    addBeveledBox(legG, 0, -0.37, -0.055, 0.49, 0.16, 0.105, 0.08, MAT.windowGlass, 0.008);
     g.add(legG);
 
-    // Side Armrests
-    [-0.31, 0.31].forEach(ax => {
-        const arm = addBeveledBox(g, ax, 0.60, 0.02, 0.08, 0.06, 0.40, 0.03, MAT.leatherTan, 0.015);
-        arm.rotation.x = -0.15;
+    // Sculpted side armrests (pivoted smoothly beside hip)
+    [-0.30, 0.30].forEach(ax => {
+        const arm = addBeveledBox(g, ax, 0.55, 0.05, 0.075, 0.055, 0.38, 0.03, MAT.leatherTan, 0.014);
+        arm.rotation.x = -0.22;
     });
 
-    // 3. Side Spittoon Water Unit + Ceramic Cuspidor Bowl + Assistant Manifold
-    addBeveledBox(g, -0.46, 0.12, 0.12, 0.34, 0.72, 0.56, 0.12, MAT.dentalWhite, 0.02);
-    // Ceramic bowl + chrome faucet
-    addCyl(g, -0.52, 0.82, 0.22, 0.14, 0.08, 0.11, MAT.dentalWhite, 20);
-    addCyl(g, -0.55, 0.90, 0.22, 0.012, 0.012, 0.12, MAT.chrome, 10, false);
-    // Assistant Suction Arm
-    addBox(g, -0.52, 0.76, -0.08, -0.38, 0.84, 0.08, MAT.dentalWhite);
+    // 3. Rotating Ceramic Left Water Unit Pedestal + Glass Cuspidor + Assistant Manifold (P11, P32)
+    addBeveledBox(g, -0.50, 0.06, 0.14, 0.34, 0.72, 0.52, 0.12, MAT.dentalWhite, 0.02);
+    addBox(g, -0.66, 0.06, 0.10, -0.34, 0.08, 0.18, MAT.seamGroove, false);
+    const bowlPts = [
+        new THREE.Vector2(0.03, 0.0), new THREE.Vector2(0.11, 0.03),
+        new THREE.Vector2(0.15, 0.11), new THREE.Vector2(0.14, 0.11),
+        new THREE.Vector2(0.10, 0.045), new THREE.Vector2(0.0, 0.04)
+    ];
+    const bowl = new THREE.Mesh(new THREE.LatheGeometry(bowlPts, 24), MAT.glassClear);
+    bowl.position.set(-0.54, 0.78, 0.22);
+    g.add(bowl);
+    addCyl(g, -0.58, 0.86, 0.22, 0.011, 0.011, 0.12, MAT.chrome, 10, false); // Bowl rinse nozzle
+    addCyl(g, -0.52, 0.86, 0.34, 0.010, 0.010, 0.14, MAT.chrome, 10, false); // Cup filler spout
+    addCyl(g, -0.52, 0.78, 0.34, 0.030, 0.024, 0.08, MAT.windowGlass, 14, false); // Water glass
 
-    // 4. Over-the-Patient Articulated Delivery Tray + 4 Curved Silicone Hoses
-    addCyl(g, -0.42, 0.78, 0.25, 0.035, 0.035, 0.92, MAT.dentalWhite, 12);
-    const arm1 = addBox(g, -0.42, 1.02, 0.0, 0.18, 1.08, 0.06, MAT.dentalWhite);
-    arm1.rotation.y = 0.45;
-    // Tray body
-    addBeveledBox(g, 0.22, 0.96, -0.26, 0.56, 0.06, 0.34, 0.05, MAT.dentalWhite, 0.01);
-    addBeveledBox(g, 0.22, 1.02, -0.26, 0.48, 0.01, 0.28, 0.03, MAT.stainlessLead, 0.002);
-    // 4 Hanging Handpieces & Coiled Curved Silicone Tubes!
-    for (let t = 0; t < 4; t++) {
-        const hx = 0.04 + t * 0.11;
-        addCyl(g, hx, 0.96, -0.44, 0.012, 0.012, 0.12, MAT.chrome, 8, false);
-        const hoseCurve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(hx, 0.95, -0.44),
-            new THREE.Vector3(hx, 0.56, -0.52),
-            new THREE.Vector3(hx - 0.03, 0.38, -0.38),
-            new THREE.Vector3(hx - 0.05, 0.88, -0.28)
-        ]);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 16, 0.008, 6, false), MAT.spaLinen));
+    // Swinging Assistant Suction Arm (3 HVE/Saliva Syringes + hoses)
+    addBox(g, -0.52, 0.72, 0.0, -0.36, 0.79, 0.28, MAT.dentalWhite);
+    for (let s = 0; s < 3; s++) {
+        const sx = -0.58 + s * 0.07;
+        const wand = addCyl(g, sx, 0.78, -0.02, 0.009, 0.009, 0.13, MAT.chrome, 8, false);
+        wand.rotation.x = 0.32;
     }
 
-    // 5. Overhead Articulated Dental Operating Light & Monitor Arm
-    addCyl(g, -0.42, 1.55, 0.25, 0.025, 0.025, 0.55, MAT.dentalWhite, 12);
-    // Angled upper boom
-    const boom = addCyl(g, -0.15, 1.85, 0.05, 0.022, 0.022, 0.72, MAT.dentalWhite, 12);
-    boom.rotation.z = -1.1; boom.rotation.x = 0.45;
-    // Sculpted C-Head LED Dental Light
-    addBeveledBox(g, 0.02, 1.74, -0.16, 0.28, 0.07, 0.18, 0.06, MAT.dentalWhite, 0.01);
-    addBox(g, -0.06, 1.72, -0.21, 0.10, 1.74, -0.11, MAT.downlightLED, false);
-    // Articulated Patient Display Monitor
-    addBox(g, -0.35, 1.38, -0.16, -0.02, 1.42, -0.12, MAT.dentalWhite, false);
-    addBeveledBox(g, 0.04, 1.44, -0.14, 0.38, 0.24, 0.025, 0.02, MAT.marbleBlack, 0.004);
-    addBox(g, -0.13, 1.34, -0.125, 0.21, 1.54, -0.122, MAT.screen, false);
+    // 4. Over-the-Patient Dual-Knuckle Pantograph Delivery Console + 5 Instruments & Surgical Trays
+    const pArmCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.46, 0.78, 0.06),
+        new THREE.Vector3(-0.34, 0.92, -0.24),
+        new THREE.Vector3(-0.08, 0.96, -0.44),
+        new THREE.Vector3(0.24, 0.96, -0.36)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(pArmCurve, 22, 0.022, 10, false), MAT.dentalWhite));
+    // Console Body (56x32cm) + Dark Touchpad Strip + Stainless Pad & 2 Kidney Dishes
+    addBeveledBox(g, 0.26, 0.94, -0.34, 0.56, 0.055, 0.34, 0.05, MAT.dentalWhite, 0.012);
+    addBeveledBox(g, 0.26, 0.995, -0.32, 0.48, 0.012, 0.26, 0.03, MAT.stainlessLead, 0.002);
+    addBeveledBox(g, 0.16, 1.008, -0.32, 0.16, 0.018, 0.17, 0.02, MAT.chrome, 0.002);
+    addBeveledBox(g, 0.36, 1.008, -0.32, 0.14, 0.018, 0.15, 0.02, MAT.chrome, 0.002);
+    addBox(g, 0.06, 0.996, -0.48, 0.46, 1.004, -0.44, MAT.marbleBlack, false); // Touchpad console
+    // 5 Handpieces + Hanging Curved Silicone Tubes
+    for (let t = 0; t < 5; t++) {
+        const hx = 0.04 + t * 0.105;
+        const hp = addCyl(g, hx, 0.92, -0.52, 0.010, 0.010, 0.14, MAT.chrome, 8, false);
+        hp.rotation.x = -0.38;
+        const hoseCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(hx, 0.91, -0.53),
+            new THREE.Vector3(hx, 0.52, -0.59),
+            new THREE.Vector3(hx - 0.02, 0.36, -0.44),
+            new THREE.Vector3(hx - 0.04, 0.88, -0.34)
+        ]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(hoseCurve, 16, 0.0075, 6, false), MAT.spaLinen));
+    }
 
-    // 6. Doctor Swivel Stool + Assistant Stool
+    // 5. Sleek S-Curved Operating Lamp Boom + Butterfly LED Light + Column-Mounted Monitor (P11, P32)
+    const lampCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.50, 0.76, 0.16),
+        new THREE.Vector3(-0.54, 1.48, 0.18),
+        new THREE.Vector3(-0.34, 1.88, 0.08),
+        new THREE.Vector3(0.0, 1.82, 0.02)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 24, 0.017, 10, false), MAT.dentalWhite));
+    // Sculpted Butterfly Dual-Lens Operating Head tilted toward headrest
+    const lightHead = new THREE.Group();
+    lightHead.position.set(0.0, 1.80, 0.04);
+    lightHead.rotation.x = 0.42;
+    addBeveledBox(lightHead, 0, 0, 0, 0.34, 0.045, 0.19, 0.06, MAT.dentalWhite, 0.008);
+    [-0.085, 0.085].forEach(ox => addCyl(lightHead, ox, -0.01, 0, 0.055, 0.06, 0.02, MAT.chrome, 16, false));
+    addBox(lightHead, -0.11, -0.024, -0.05, 0.11, -0.015, 0.05, MAT.downlightLED, false);
+    [-0.17, 0.17].forEach(lx => addCyl(lightHead, lx, -0.08, 0, 0.009, 0.009, 0.09, MAT.chrome, 8, false));
+    g.add(lightHead);
+
+    // Patient Monitor on Articulated Arm off Lamp Post (Clear of wall TV & legrest!)
+    const mArm = addBox(g, -0.52, 1.38, 0.14, -0.22, 1.41, 0.04, MAT.chrome, false);
+    mArm.rotation.y = 0.35;
+    const monG = new THREE.Group();
+    monG.position.set(-0.22, 1.42, -0.06);
+    monG.rotation.y = 0.35;
+    addBeveledBox(monG, 0, 0, 0, 0.38, 0.24, 0.022, 0.018, MAT.marbleBlack, 0.004);
+    addBox(monG, -0.17, 0.02, 0.012, 0.17, 0.22, 0.015, MAT.screenDentalArch, false);
+    g.add(monG);
+
+    // Chrome + Rubber Foot Controller Pedal on Floor
+    addCyl(g, 0.36, 0, -0.68, 0.10, 0.11, 0.032, MAT.marbleBlack, 16);
+    addCyl(g, 0.36, 0.032, -0.68, 0.055, 0.055, 0.014, MAT.chrome, 12, false);
+
+    // 6. Matched Caramel Cowhide Doctor Swivel Stool + Assistant Stool
     [[-0.78, -0.15, true], [0.76, -0.05, false]].forEach(([sx, sz, hasBack]) => {
         const sg = new THREE.Group();
         sg.position.set(sx, 0, sz);
@@ -1396,9 +2063,19 @@ function buildSculptedDentalUnit(parent, cx, cy, cz, rotY, MAT) {
         addCyl(sg, 0, 0.45, 0, 0.20, 0.19, 0.08, MAT.leatherTan, 20);
         if (hasBack) {
             addBeveledBox(sg, -0.18, 0.65, 0, 0.07, 0.26, 0.32, 0.05, MAT.leatherTan, 0.015);
+            addBox(sg, -0.19, 0.45, -0.025, 0.0, 0.48, 0.025, MAT.chrome, false);
+            addBox(sg, -0.20, 0.45, -0.025, -0.16, 0.65, 0.025, MAT.chrome, false);
         } else {
-            // Circular support bar for assistant stool
-            addCyl(sg, 0.18, 0.62, 0, 0.015, 0.015, 0.18, MAT.chrome, 8, false);
+            // Anchored ergonomic wraparound chrome arm-support rail for assistant stool
+            addBox(sg, 0.0, 0.45, -0.02, 0.21, 0.48, 0.02, MAT.chrome, false);
+            addCyl(sg, 0.19, 0.46, 0, 0.015, 0.015, 0.22, MAT.chrome, 10, false);
+            const railC = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0.06, 0.68, -0.18),
+                new THREE.Vector3(0.19, 0.68, -0.08),
+                new THREE.Vector3(0.19, 0.68, 0.08),
+                new THREE.Vector3(0.06, 0.68, 0.18)
+            ]);
+            sg.add(new THREE.Mesh(new THREE.TubeGeometry(railC, 16, 0.016, 8, false), MAT.chrome));
         }
         g.add(sg);
     });
@@ -1413,7 +2090,8 @@ function buildAestheticChair(parent, cx, cy, cz, rotY, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // Dark heavy pedestal base
+    // Dark heavy pedestal base + contact shadow
+    addContactShadow(g, 0, 0, 0, 1.4, 2.0, MAT);
     addBeveledBox(g, 0, 0, 0, 0.56, 0.10, 0.92, 0.12, MAT.marbleBlack, 0.015);
     addBox(g, -0.15, 0.10, -0.18, 0.15, 0.45, 0.18, MAT.marbleBlack);
     // Contoured ribbed tan leather seat, footrest & tall reclined back
@@ -1425,10 +2103,17 @@ function buildAestheticChair(parent, cx, cy, cz, rotY, MAT) {
     addBeveledBox(g, 0, 0.88, 0.88, 0.32, 0.12, 0.22, 0.08, MAT.leatherTan, 0.02);
     [-0.35, 0.35].forEach(ax => addBeveledBox(g, ax, 0.56, 0.12, 0.08, 0.14, 0.44, 0.04, MAT.leatherTan, 0.015));
 
-    // Arched Dual-Arm Aesthetic Lamp beside bed
-    addCyl(g, 0.42, 0, 0.45, 0.015, 0.015, 1.25, MAT.marbleBlack, 8);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.018, 8, 24), MAT.downlightLED);
-    ring.position.set(0.18, 1.32, 0.45);
+    // Arched Dual-Arm Aesthetic Lamp beside bed (Weighted base + angled gooseneck arm to ring head)
+    addCyl(g, 0.42, 0, 0.45, 0.14, 0.14, 0.03, MAT.marbleBlack, 16);
+    addCyl(g, 0.42, 0.03, 0.45, 0.015, 0.015, 1.24, MAT.marbleBlack, 10);
+    const neckCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.42, 1.26, 0.45),
+        new THREE.Vector3(0.36, 1.42, 0.45),
+        new THREE.Vector3(0.24, 1.38, 0.45)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(neckCurve, 12, 0.011, 8, false), MAT.chrome));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.016, 8, 24), MAT.downlightLED);
+    ring.position.set(0.14, 1.32, 0.45);
     ring.rotation.x = Math.PI * 0.35;
     g.add(ring);
 
@@ -1449,15 +2134,20 @@ function buildSpaBed(parent, cx, cy, cz, rotY, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // Draped floor-length linen skirt
+    // Draped floor-length linen skirt + contact shadows
+    addContactShadow(g, 0, 0, 0, 1.15, 2.25, MAT);
+    addContactShadow(g, 0, 0, 1.24, 0.55, 0.55, MAT);
     addBeveledBox(g, 0, 0, 0, 0.84, 0.62, 1.92, 0.08, MAT.spaLinen, 0.02);
     // Mattress cushion pad
     addBeveledBox(g, 0, 0.60, 0, 0.86, 0.10, 1.94, 0.08, MAT.fabricCream, 0.025);
     // Tan fabric runner drape at center/foot
     addBeveledBox(g, 0, 0.68, 0.42, 0.87, 0.03, 0.62, 0.02, MAT.leatherTan, 0.005);
-    // Bolster pillow
-    const bol = addCyl(g, 0, 0.72, -0.70, 0.08, 0.08, 0.56, MAT.fabricCream, 16);
+    // Bolster pillow centered cleanly on mattress
+    const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.58, 16), MAT.fabricCream);
     bol.rotation.z = Math.PI / 2;
+    bol.position.set(0, 0.76, -0.72);
+    bol.castShadow = true;
+    g.add(bol);
     // Wooden tea tray with teapot & 2 cups
     addBeveledBox(g, 0, 0.71, -0.15, 0.42, 0.03, 0.28, 0.03, MAT.darkWalnut, 0.005);
     addCyl(g, -0.06, 0.74, -0.15, 0.06, 0.05, 0.09, MAT.dentalWhite, 12, false);
@@ -1482,15 +2172,30 @@ function buildConsultationDeskSet(parent, cx, cy, cz, rotY, MAT) {
     addBeveledBox(g, -0.58, 0, 0, 0.42, 0.72, 0.66, 0.04, MAT.whiteWood, 0.01);
     addBeveledBox(g, 0.58, 0, 0, 0.42, 0.72, 0.66, 0.04, MAT.whiteWood, 0.01);
     addBox(g, -0.37, 0.06, -0.26, 0.37, 0.68, -0.22, MAT.wallArchTan);
-    // Gold vertical corner trims on desk
+    // Gold vertical corner trims & crisp drawer reveal grooves on pedestals
     addBox(g, -0.78, 0.02, 0.32, -0.75, 0.72, 0.34, MAT.gold, false);
     addBox(g, 0.75, 0.02, 0.32, 0.78, 0.72, 0.34, MAT.gold, false);
+    [-0.58, 0.58].forEach(px => {
+        [0.24, 0.48].forEach(dy => {
+            addBox(g, px - 0.19, dy - 0.004, -0.333, px + 0.19, dy + 0.004, 0.333, MAT.seamGroove, false);
+        });
+        addBox(g, px - 0.215, 0.02, -0.332, px - 0.205, 0.71, 0.332, MAT.seamGroove, false);
+        addBox(g, px + 0.205, 0.02, -0.332, px + 0.215, 0.71, 0.332, MAT.seamGroove, false);
+    });
 
-    // Black leather desk pad & iMac
+    // Black leather desk pad, iMac, wireless keyboard, mouse, black folder, pen & mini tooth model (P08)
+    addContactShadow(g, 0, 0, 0, 1.95, 1.65, MAT);
     addBox(g, -0.35, 0.77, -0.14, 0.35, 0.78, 0.26, MAT.marbleBlack, false);
     addBox(g, -0.06, 0.78, -0.10, 0.06, 0.86, -0.06, MAT.chrome, false);
-    addBeveledBox(g, 0, 0.98, -0.07, 0.54, 0.34, 0.025, 0.015, MAT.chrome, 0.003);
-    addBox(g, -0.24, 0.84, -0.055, 0.24, 1.12, -0.053, MAT.screen, false);
+    addBeveledBox(g, 0, 0.81, -0.07, 0.54, 0.34, 0.022, 0.015, MAT.chrome, 0.003);
+    addBox(g, -0.24, 0.84, -0.088, 0.24, 1.12, -0.082, MAT.screenMacOS, false);
+    // White wireless keyboard & mouse on mat (toward doctor -Z)
+    addBox(g, -0.14, 0.78, -0.22, 0.12, 0.79, -0.14, MAT.dentalWhite, false);
+    addBox(g, 0.16, 0.78, -0.21, 0.21, 0.792, -0.15, MAT.dentalWhite, false);
+    // Notebook + miniature white dental demonstration model on side of desk
+    addBox(g, -0.58, 0.77, -0.18, -0.39, 0.795, 0.06, MAT.marbleBlack, false);
+    addCyl(g, 0.56, 0.77, 0.05, 0.05, 0.055, 0.04, MAT.wallPeach, 14, false);
+    addCyl(g, 0.56, 0.81, 0.05, 0.042, 0.048, 0.045, MAT.dentalWhite, 14, false);
 
     // Swivel doctor chair & 2 curved guest chairs
     buildOfficeSwivelChair(g, 0, 0, -0.58, 0, MAT.fabricCream, MAT);
@@ -1568,7 +2273,7 @@ function buildCeilingFan(parent, rotatingFans, cx, cy, cz, MAT) {
 function buildCloudChandelier(parent, cx, cy, cz, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
-    const petalMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0xeef6ff, emissiveIntensity: 0.35, transparent: true, opacity: 0.78, roughness: 0.15 });
+    const petalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xeef6ff, emissiveIntensity: 0.4, transparent: true, opacity: 0.8, roughness: 0.15, metalness: 0.2 });
     const petalGeom = new THREE.ConeGeometry(0.06, 0.16, 4);
     for (let i = 0; i < 55; i++) {
         const angle = i * 2.39996;
@@ -1648,20 +2353,30 @@ function buildVanityCabinet(parent, cx, cy, cz, rotY, width, mirrorType, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // White cabinet body with drawer reveals & gold knobs
+    // White cabinet body with shadow plinth, crisp door/drawer seams & gold knobs
     addBox(g, -width / 2, 0, -0.28, width / 2, 0.80, 0.28, MAT.whiteWood);
+    addBox(g, -width / 2 - 0.002, 0.0, 0.278, width / 2 + 0.002, 0.055, 0.283, MAT.seamGroove, false);
+    addBox(g, -width / 2 - 0.002, 0.535, 0.278, width / 2 + 0.002, 0.543, 0.283, MAT.seamGroove, false);
     addBox(g, -width / 2 - 0.01, 0.80, -0.30, width / 2 + 0.01, 0.85, 0.30, MAT.marbleWhite);
-    // Drawer grid & gold pulls
+    // Drawer grid, vertical door gaps & gold pulls
     const cols = Math.max(2, Math.round(width / 0.55));
     const cw = width / cols;
     for (let i = 0; i < cols; i++) {
+        if (i > 0) {
+            const sx = -width / 2 + i * cw;
+            addBox(g, sx - 0.004, 0.06, 0.278, sx + 0.004, 0.79, 0.283, MAT.seamGroove, false);
+        }
         const dx = -width / 2 + (i + 0.5) * cw;
         addBox(g, dx - 0.05, 0.64, 0.285, dx + 0.05, 0.66, 0.295, MAT.gold, false);
         addBox(g, dx - 0.05, 0.42, 0.285, dx + 0.05, 0.44, 0.295, MAT.gold, false);
     }
-    // Sink basin + Chrome gooseneck faucet
+    // Sink basin + Chrome gooseneck faucet + Skincare/Soap Pump Dispensers & Rolled Towels (P16, P32, P36, P38)
     addCyl(g, 0, 0.85, 0, 0.20, 0.18, 0.05, MAT.dentalWhite, 20, false);
     addCyl(g, 0, 0.85, -0.18, 0.015, 0.015, 0.24, MAT.chrome, 10, false);
+    const sx = width * 0.32;
+    addCyl(g, -sx, 0.85, -0.05, 0.032, 0.035, 0.14, MAT.leatherDark, 12, false);
+    addCyl(g, -sx + 0.09, 0.85, -0.02, 0.028, 0.030, 0.11, MAT.gold, 12, false);
+    addBeveledBox(g, sx, 0.86, -0.04, 0.22, 0.05, 0.14, 0.02, MAT.fabricCream, 0.008);
 
     // Mirror: 'tall-oval' (P23, P24, P32) | 'wide-oval' (P36, P38)
     if (mirrorType === 'tall-oval') {
@@ -1697,15 +2412,17 @@ function buildConferenceSet(parent, cx, cy, cz, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
 
-    // Long rounded-corner white & wood conference table
+    // Long rounded-corner white & wood conference table + contact shadow
+    addContactShadow(g, 0, 0, 0, 3.0, 2.2, MAT);
     addBeveledBox(g, 0, 0.72, 0, 2.55, 0.05, 1.05, 0.20, MAT.warmWood, 0.01);
     addBeveledBox(g, 0, 0.755, 0, 2.35, 0.02, 0.85, 0.16, MAT.dentalWhite, 0.005);
     addBox(g, -0.85, 0, -0.35, -0.65, 0.72, 0.35, MAT.warmWood);
     addBox(g, 0.65, 0, -0.35, 0.85, 0.72, 0.35, MAT.warmWood);
-    // Center cable boxes & flower bowl
+    // Center brass power flip-boxes + Ceramic planter bowl with fern leaves (P14)
     addBox(g, -0.75, 0.77, -0.08, -0.55, 0.785, 0.08, MAT.marbleBlack, false);
     addBox(g, 0.55, 0.77, -0.08, 0.75, 0.785, 0.08, MAT.marbleBlack, false);
-    addCyl(g, 0, 0.77, 0, 0.14, 0.10, 0.14, MAT.plantGreen, 14, false);
+    addCyl(g, 0, 0.77, 0, 0.11, 0.08, 0.09, MAT.darkWalnut, 16, false);
+    buildPottedPlant(g, 0, 0.80, 0, 0.34, MAT);
 
     // 6 High-back white ribbed conference chairs
     [-0.78, 0, 0.78].forEach(kx => {
@@ -1778,17 +2495,21 @@ function buildThanTaiShrine(parent, cx, cy, cz, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
-    // Lower pedestal base
-    addBeveledBox(g, 0, 0.06, 0, 0.56, 0.12, 0.48, 0.03, MAT.whiteWood, 0.008);
-    // Side walls & back
+    // Lower pedestal base (bottom at Y=0)
+    addBeveledBox(g, 0, 0.0, 0, 0.56, 0.12, 0.48, 0.03, MAT.whiteWood, 0.008);
+    // Side walls & caramel back
     addBox(g, -0.26, 0.12, -0.22, -0.21, 0.72, 0.18, MAT.whiteWood);
     addBox(g, 0.21, 0.12, -0.22, 0.26, 0.72, 0.18, MAT.whiteWood);
     addBox(g, -0.26, 0.12, -0.22, 0.26, 0.72, -0.17, MAT.wallPeach);
-    // Roof canopy
-    addBeveledBox(g, 0, 0.74, -0.02, 0.62, 0.08, 0.50, 0.04, MAT.whiteWood, 0.01);
-    // Interior Thần Tài gold figure, red LED, incense burner & cups
-    addCyl(g, 0, 0.14, -0.08, 0.07, 0.09, 0.20, MAT.gold, 12);
-    addCyl(g, 0, 0.34, -0.08, 0.055, 0.055, 0.09, MAT.leatherTan, 12);
+    // Double Roof canopy molding
+    addBeveledBox(g, 0, 0.74, -0.02, 0.62, 0.06, 0.50, 0.04, MAT.whiteWood, 0.01);
+    addBeveledBox(g, 0, 0.80, -0.02, 0.52, 0.04, 0.42, 0.03, MAT.gold, 0.005);
+    // Twin Figures (Thần Tài + Ông Địa), Gold Incense Bowl, 3 Water Cups & Twin Red Altar Bulbs (P02)
+    [-0.10, 0.10].forEach(fx => {
+        addCyl(g, fx, 0.14, -0.09, 0.055, 0.072, 0.16, MAT.gold, 12);
+        addCyl(g, fx, 0.30, -0.09, 0.044, 0.044, 0.07, MAT.leatherTan, 12);
+    });
+    [-0.18, 0.18].forEach(lx => addCyl(g, lx, 0.12, 0.04, 0.024, 0.028, 0.11, MAT.redBeacon, 10, false));
     addCyl(g, 0, 0.12, 0.08, 0.045, 0.035, 0.05, MAT.gold, 10, false); // Incense bowl
     addBox(g, -0.14, 0.64, -0.15, 0.14, 0.68, -0.13, MAT.redBeacon, false);
     parent.add(g);
@@ -1881,7 +2602,7 @@ function buildWaveFeatureWall(parent, cx, yBottom, cz, width, height, rotY, MAT)
     goldWave.position.z = 0.082;
     g.add(goldWave);
 
-    // Warm LED cove glowing curve along bottom edge of wave
+    // Warm LED cove glowing curves along BOTH bottom and upper contours of S-wave (P12!)
     const ledCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-hw, 0.44, 0.025),
         new THREE.Vector3(-hw * 0.3, 1.25, 0.025),
@@ -1889,12 +2610,20 @@ function buildWaveFeatureWall(parent, cx, yBottom, cz, width, height, rotY, MAT)
         new THREE.Vector3(hw * 0.7, 0.80, 0.025),
         new THREE.Vector3(hw, 0.84, 0.025)
     ]);
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(ledCurve, 36, 0.016, 6, false), MAT.coveWarm));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(ledCurve, 36, 0.018, 6, false), MAT.coveWarm));
+    const upperLedCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-hw, 0.96, 0.025),
+        new THREE.Vector3(-hw * 0.28, 1.88, 0.025),
+        new THREE.Vector3(0.12, 2.06, 0.025),
+        new THREE.Vector3(hw * 0.55, 1.48, 0.025),
+        new THREE.Vector3(hw, 1.46, 0.025)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(upperLedCurve, 36, 0.016, 6, false), MAT.coveWarm));
 
-    // Curved Header Text "HERE COME'S THE BEST DENTISTS" (faithful to 24-11 render!)
+    // Curved Header Text "HERE COME'S THE BEST DENTISTS" (Full-width unclipped banner faithful to 24-11 render!)
     const txtMat = MAT.makeSignMat("HERE COME'S THE BEST DENTISTS", 'rgba(0,0,0,0)', '#5c4b37');
-    const txtMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.35), txtMat);
-    txtMesh.position.set(0.15, 2.22, 0.03);
+    const txtMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.48), txtMat);
+    txtMesh.position.set(0.05, 2.26, 0.035);
     g.add(txtMesh);
 
     parent.add(g);
@@ -1907,18 +2636,27 @@ function buildLitBookcaseCredenza(parent, cx, cy, cz, rotY, width, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // Lower closed cabinet (Y: 0 .. 0.82)
+    // Lower closed cabinet (Y: 0 .. 0.82) + Geometric Molded Door Trim Lines (P06, P07)
     addBox(g, -width / 2, 0, -0.22, width / 2, 0.82, 0.22, MAT.whiteWood);
     addBox(g, -width / 2 - 0.01, 0.82, -0.23, width / 2 + 0.01, 0.86, 0.23, MAT.marbleWhite);
-    // Back accent board (sage/cream)
+    for (let d = 0; d < 4; d++) {
+        const dx = -width / 2 + (d + 0.5) * (width / 4);
+        addBox(g, dx - 0.02, 0.40, 0.222, dx + 0.02, 0.44, 0.232, MAT.gold, false);
+    }
+    // Back accent board (warm cream)
     addBox(g, -width / 2, 0.86, -0.20, width / 2, 2.72, -0.17, MAT.wallCream);
-    // 4 Open illuminated shelves (Y: 1.25, 1.70, 2.15, 2.60)
-    [1.25, 1.70, 2.15, 2.60].forEach(sy => {
+    // 4 Open illuminated shelves (Y: 1.25, 1.70, 2.15, 2.60) + Ceramic Vases, Gold Plaques & Books (P06, P07)
+    [1.25, 1.70, 2.15, 2.60].forEach((sy, sIdx) => {
         addBeveledBox(g, 0, sy, 0.0, width, 0.04, 0.36, 0.02, MAT.whiteWood, 0.005);
-        addBox(g, -width / 2 + 0.05, sy - 0.01, -0.14, width / 2 - 0.05, sy, -0.10, MAT.coveWarm, false); // LED strip under shelf
+        addBox(g, -width / 2 + 0.05, sy - 0.01, -0.14, width / 2 - 0.05, sy, -0.10, MAT.coveWarm, false);
+        if (sIdx < 3) {
+            const ox = -width * 0.34 + (sIdx * width * 0.28);
+            addCyl(g, ox, sy + 0.04, 0.02, 0.045, 0.065, 0.19, sIdx % 2 === 0 ? MAT.wallArchTan : MAT.gold, 12, false);
+            addBox(g, -ox - 0.12, sy + 0.04, -0.06, -ox + 0.12, sy + 0.25, 0.06, sIdx === 1 ? MAT.fabricCream : MAT.leatherTan, false);
+        }
     });
     // Vertical tan architectural dividers staggered between shelves
-    [-width * 0.25, width * 0.25].forEach((dx, idx) => {
+    [-width * 0.25, width * 0.25].forEach(dx => {
         addBox(g, dx - 0.04, 0.86, -0.14, dx + 0.04, 1.70, 0.14, MAT.wallArchTan);
         addBox(g, -dx - 0.04, 1.70, -0.14, -dx + 0.04, 2.60, 0.14, MAT.wallArchTan);
     });
@@ -1927,36 +2665,49 @@ function buildLitBookcaseCredenza(parent, cx, cy, cz, rotY, width, MAT) {
     return g;
 }
 
-// 20-Cubby Curved-Corner Shoe / Locker Unit (P17)
+// 20-Cubby Curved-Corner Shoe / Locker Unit with Real Hollow Depth & Checkerboard Backing (P17)
 function buildCubbyLockerUnit(parent, cx, cy, cz, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
-    const w = 2.4, h = 2.45;
+    const w = 2.4;
     addBeveledBox(g, 0, 0, 0, w, 0.65, 0.42, 0.06, MAT.wallPeach, 0.01); // Lower doors
-    addBeveledBox(g, 0, 0.65, 0, w, 1.80, 0.38, 0.06, MAT.wallArchTan, 0.01);
+    // Outer open cabinet casing (back board at +Z, thin sides & top at front -Z..+Z, leaving hollow cubbies!)
+    addBox(g, -w / 2, 0.65, 0.14, w / 2, 2.45, 0.19, MAT.wallCream);
+    addBeveledBox(g, 0, 2.41, 0, w, 0.06, 0.40, 0.04, MAT.wallPeach, 0.008);
     // 5x4 open grid slats
     for (let r = 0; r <= 4; r++) {
-        addBox(g, -w / 2 + 0.04, 0.65 + r * 0.44, -0.19, w / 2 - 0.04, 0.68 + r * 0.44, 0.20, MAT.wallPeach);
+        addBox(g, -w / 2 + 0.04, 0.65 + r * 0.44, -0.19, w / 2 - 0.04, 0.68 + r * 0.44, 0.16, MAT.wallPeach);
     }
     for (let c = 0; c <= 5; c++) {
-        addBox(g, -w / 2 + 0.04 + c * ((w - 0.08) / 5), 0.65, -0.19, -w / 2 + 0.07 + c * ((w - 0.08) / 5), 2.43, 0.20, MAT.wallPeach);
+        addBox(g, -w / 2 + 0.04 + c * ((w - 0.08) / 5), 0.65, -0.19, -w / 2 + 0.07 + c * ((w - 0.08) / 5), 2.43, 0.16, MAT.wallPeach);
+    }
+    // Alternating recessed checkerboard back pockets inside hollow cubbies (P17!)
+    const cw = (w - 0.08) / 5;
+    for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 5; col++) {
+            const bx = -w / 2 + 0.05 + (col + 0.5) * cw;
+            const by = 0.68 + row * 0.44;
+            const mat = (row + col) % 2 === 0 ? MAT.wallArchTan : MAT.wallCream;
+            addBox(g, bx - cw * 0.42, by, 0.08, bx + cw * 0.42, by + 0.40, 0.15, mat, false);
+        }
     }
     parent.add(g);
 }
 
-// Scalloped Layered Vertical Wave Wall in Spa (P38)
+// Scalloped Layered Vertical Organ Wave Wall in Spa (P38 - alternating brown, caramel & cream flutes)
 function buildScallopedSpaWall(parent, cx, yBottom, cz, width, height, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, yBottom, cz);
     g.rotation.y = rotY;
     addBox(g, -width / 2, 0, -0.06, width / 2, height, 0, MAT.flutedCream);
-    const cols = 11;
+    const cols = 12;
     const cw = width / cols;
+    const mats = [MAT.leatherDark, MAT.wallArchTan, MAT.wallPeach, MAT.wallCream];
     for (let i = 0; i < cols; i++) {
         const px = -width / 2 + (i + 0.5) * cw;
-        const dropLen = 0.65 + ((Math.sin(i * 1.1) + 1) * 0.45);
-        addBeveledBox(g, px, height - dropLen / 2, 0.02, cw * 0.88, dropLen, 0.04, cw * 0.42, i % 2 === 0 ? MAT.wallArchTan : MAT.wallPeach, 0.008);
+        const dropLen = 0.72 + ((Math.sin(i * 1.15) + 1) * 0.52);
+        addBeveledBox(g, px, height - dropLen, 0.02, cw * 0.88, dropLen, 0.04, cw * 0.42, mats[i % mats.length], 0.008);
     }
     parent.add(g);
 }
@@ -1970,7 +2721,7 @@ function buildScallopedSpaWall(parent, cx, yBottom, cz, width, height, rotY, MAT
 function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatingFans, MAT) {
     const H1 = 3.2;
 
-    // 1. Entrance Porch with Terracotta Tile & Curved Top-Left Corner (P01)
+    // 1. Exterior Stepped Terracotta Porch + Curved Entrance Canopy + Planter Boxes (P01)
     const porchShape = roundedRectShape(2.0, 10.6, 0.85);
     const porchG = new THREE.ExtrudeGeometry(porchShape, { depth: 0.16, bevelEnabled: false, curveSegments: 16 });
     porchG.rotateX(-Math.PI / 2);
@@ -1978,6 +2729,16 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     porch.position.set(-10.5, -0.18, 0);
     porch.receiveShadow = true;
     floor1Group.add(porch);
+    // 2 Wide Stepped Entrance Treads along Front Edge (X = -11.65 .. -11.45) + Flanked Planters (P01)
+    addBox(floor1Group, -11.65, -0.22, -4.6, -11.35, -0.14, 4.6, MAT.marbleWhite, false);
+    addBox(floor1Group, -11.42, -0.18, -4.6, -11.15, -0.09, 4.6, MAT.terracotta, false);
+    [-4.85, -0.35, 4.85].forEach(pz => {
+        addBeveledBox(floor1Group, -10.85, -0.02, pz, 0.45, 0.42, 0.55, 0.04, MAT.marbleWhite, 0.01);
+        buildPottedPlant(floor1Group, -10.85, 0.32, pz, 0.72, MAT);
+    });
+    // Exterior Overhead Entrance Canopy Eyebrow + Warm Soffit Glow
+    addBeveledBox(floor1Group, -10.55, H1 - 0.14, 0, 1.15, 0.14, 10.4, 0.25, MAT.whiteWood, 0.01);
+    addBox(floor1Group, -10.85, H1 - 0.15, -4.8, -10.72, H1 - 0.135, 4.8, MAT.coveWarm, false);
 
     // 2. Main Floor Slab T1 (White marble + red diamond inserts)
     addBox(floor1Group, -10.05, -0.16, -5.35, 10.05, 0.0, 5.35, MAT.floorT1, false);
@@ -1991,10 +2752,12 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     addBox(floor1Group, -10.12, 0, -0.60, -9.75, H1, -0.10, MAT.wallWhite);
 
     // 4. Exterior Walls & Curtain Glass with Zebra Blinds
-    // Rear solid wall (X = +10.0)
+    // Rear solid wall (X = +10.0) & slate plan cut-cap
     addBox(floor1Group, 9.85, 0, -5.3, 10.05, H1, 5.3, MAT.wallWhite);
-    // Bottom exterior wall (Z = +5.3) - Solid interior wall with white baseboard
+    addWallCutCap(floor1Group, 9.85, -5.3, 10.05, 5.3, H1, MAT);
+    // Bottom exterior wall (Z = +5.3) - Solid interior wall with white baseboard + cut-cap
     addBox(floor1Group, -10.0, 0, 5.15, 10.0, H1, 5.35, MAT.wallWhite);
+    addWallCutCap(floor1Group, -10.0, 5.15, 10.0, 5.35, H1, MAT);
     addBox(floor1Group, -10.0, 0, 5.08, 10.0, 0.12, 5.16, MAT.wallCream, false);
 
     // Top Exterior Wall (Z = -5.3): Full floor-to-ceiling glass curtain wall with Zebra Blinds & frosted lower band!
@@ -2035,27 +2798,26 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     // =========================================================================
     // ZONE 1: SẢNH TIẾP ĐÓN & QUẦY LỄ TÂN (X: -10.0 to -3.4, P01-P05)
     // =========================================================================
-    // Backlit Onyx Reception Backdrop Wall + Flanking Gold Fluted Strips + 2 Gold Sconces (P02)
+    // Backlit Gold-Veined Onyx Reception Backdrop Wall + Champagne Reflective Tea Mirrors + Brass Sconces (P02)
     addBox(floor1Group, -8.35, 0, 5.02, -4.15, 2.88, 5.14, MAT.logoWall);
+    [-8.78, -3.72].forEach(mx => {
+        addBox(floor1Group, mx - 0.28, 0, 5.05, mx + 0.28, 2.95, 5.14, MAT.champagneGlass); // Reflective tea mirror column
+        addBox(floor1Group, mx - 0.30, 0, 5.03, mx - 0.26, 2.95, 5.15, MAT.gold, false);
+        addBox(floor1Group, mx + 0.26, 0, 5.03, mx + 0.30, 2.95, 5.15, MAT.gold, false);
+    });
     [-8.48, -4.02].forEach(gx => {
         addBox(floor1Group, gx - 0.12, 0, 5.04, gx + 0.12, 2.95, 5.15, MAT.gold);
-        // Vertical glowing light slots + gold minimalist wall sconce with globes (P02)
+        // Vertical glowing light slots + gold minimalist wall sconce with glowing glass globes (P02)
         addBox(floor1Group, gx - 0.02, 0.1, 5.02, gx + 0.02, 2.9, 5.03, MAT.coveWarm, false);
         const sx = gx < -6 ? -8.65 : -3.85;
         addCyl(floor1Group, sx, 1.35, 4.98, 0.012, 0.012, 0.58, MAT.gold, 8, false);
-        addCyl(floor1Group, sx, 1.55, 4.95, 0.045, 0.045, 0.045, MAT.coveWarm, 12, false);
+        addCyl(floor1Group, sx, 1.55, 4.95, 0.048, 0.048, 0.048, MAT.coveWarm, 12, false);
     });
     // Yellow backlit floor mat behind reception desk (P01)
     addBox(floor1Group, -7.2, 0.005, 4.55, -5.2, 0.02, 4.92, MAT.coveWarm, false);
 
-    // Curved Marble Reception Counter (P02)
-    buildCurvedReceptionCounter(floor1Group, -6.25, 0, 3.65, Math.PI, MAT);
-    // Dental Clinic 3D gold badge text indicator on front left
-    const dcMat = MAT.makeSignMat('DENTAL CLINIC', 'rgba(0,0,0,0)', '#d9b36c');
-    const dcPlaque = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), dcMat);
-    dcPlaque.position.set(-7.15, 0.72, 3.16);
-    dcPlaque.rotation.y = Math.PI + 0.35;
-    floor1Group.add(dcPlaque);
+    // Curved Marble Reception Counter (P02) - includes integrated Shield & "DENTAL CLINIC" left badge
+    buildCurvedReceptionCounter(floor1Group, -6.25, 0, 3.85, 0, MAT);
 
     // Thần Tài Shrine at front-right corner (P02)
     buildThanTaiShrine(floor1Group, -9.35, 0, 4.78, Math.PI, MAT);
@@ -2066,8 +2828,8 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     [-7.75, -6.65].forEach(tx => {
         addCyl(floor1Group, tx - 0.18, 2.15, -4.82, 0.01, 0.01, 0.85, MAT.marbleBlack, 6, false);
         addCyl(floor1Group, tx + 0.18, 2.15, -4.82, 0.01, 0.01, 0.85, MAT.marbleBlack, 6, false);
-        addBeveledBox(floor1Group, tx, 1.88, -4.82, 0.88, 0.52, 0.03, 0.02, MAT.marbleBlack, 0.005);
-        addBox(floor1Group, tx - 0.41, 1.65, -4.80, tx + 0.41, 2.11, -4.795, MAT.screen, false);
+        addBeveledBox(floor1Group, tx, 1.62, -4.82, 0.88, 0.52, 0.03, 0.02, MAT.marbleBlack, 0.005);
+        addBox(floor1Group, tx - 0.41, 1.65, -4.80, tx + 0.41, 2.11, -4.795, MAT.tvGlossBlack, false);
     });
     buildHexCoffeeTableSet(floor1Group, -7.2, 0, -3.25, MAT);
     buildCafeTableSet(floor1Group, -7.8, 0, -1.25, 0.4, MAT);
@@ -2091,12 +2853,14 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
         x: -3.4, y: 0, z: 3.45, width: 1.1, height: 2.3, rotY: Math.PI / 2, hingeSide: 1, openAngle: -Math.PI * 0.45, sign: 'TƯ VẤN NHA KHOA'
     }, MAT);
 
-    // Divider wall at X = 0.0
+    // Divider wall at X = 0.0 + dark plan cut-cap
     addBox(floor1Group, -0.08, 0, 1.85, 0.08, H1, 5.15, MAT.wallWhite);
-    // Fluted Cream Wall + TV + Marble Panel + Smile Portrait on Z = +5.10 wall (P06, P07)
+    addWallCutCap(floor1Group, -0.08, 1.85, 0.08, 5.15, H1, MAT);
+    // Fluted Cream Wall + Gold-Veined Onyx TV Panel + Gloss Black OLED TV + Webcam (P06, P07)
     addBox(floor1Group, -3.3, 0, 5.06, -0.1, H1, 5.14, MAT.flutedCream);
-    addBeveledBox(floor1Group, -1.7, 1.48, 5.02, 1.85, 1.15, 0.04, 0.04, MAT.marbleWhite, 0.01);
-    addBox(floor1Group, -2.30, 1.12, 4.98, -1.10, 1.85, 5.01, MAT.screen);
+    addBeveledBox(floor1Group, -1.7, 0.905, 5.02, 1.85, 1.15, 0.04, 0.04, MAT.marbleOnyxGold, 0.01);
+    addBox(floor1Group, -2.30, 1.12, 4.98, -1.10, 1.85, 5.01, MAT.tvGlossBlack);
+    addBox(floor1Group, -1.75, 1.85, 4.96, -1.65, 1.89, 5.00, MAT.marbleBlack, false); // TV Conferencing Webcam (P06)
     // Framed portrait of smiling model (P06)
     const p1Mat = MAT.makePortraitMat('#e8dfd6', '#5a4332');
     const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.85, 0.03), p1Mat);
@@ -2113,7 +2877,7 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     // ZONE 3: PHÒNG KHÁM TỔNG QUÁT T1 (X: -3.4 to +5.0, Z: -5.15 to -0.95, P08-P13)
     // =========================================================================
     // Curved-Corner Glass Partition from lobby (P01, P08, P13)
-    addCurvedGlassWall(floor1Group, -3.4 + rCurve, 0, -0.95 - rCurve, rCurve, H1, Math.PI * 1.5, Math.PI * 2, MAT);
+    addCurvedGlassWall(floor1Group, -3.4 + rCurve, 0, -0.95 - rCurve, rCurve, H1, Math.PI * 0.5, Math.PI, MAT);
     addStraightGlassWall(floor1Group, -3.4 + rCurve, 0, -0.95, 0.0, 0, -0.95, MAT, false);
     addStraightGlassWall(floor1Group, -3.4, 0, -5.15, -3.4, H1, -3.2, MAT, true);
     addBox(floor1Group, -3.42, 2.30, -3.2, -3.38, H1, -0.95 - rCurve, MAT.glassClear, false);
@@ -2124,26 +2888,31 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
 
     // Sculpted Wave Relief Wall along Z = -0.95 (X: 0.0 to 5.0, P12, P13)
     buildWaveFeatureWall(floor1Group, 2.5, 0, -0.95, 4.9, H1, Math.PI, MAT);
-    // Blue Hygiene Poster + Split AC on Clinic T1
-    addBox(floor1Group, 1.4, 1.4, -0.88, 1.9, 2.0, -0.86, MAT.blueChart, false);
     addWallAC(floor1Group, 1.6, 2.65, -1.06, Math.PI, MAT);
 
     // Left Zone of Clinic T1: Doctor Consultation Desk (X: -1.7, Z: -3.1, P09, P10)
     buildConsultationDeskSet(floor1Group, -1.65, 0, -3.15, Math.PI, MAT);
 
-    // Half-Height Island Sink & Monitor Cabinet Dividing Desk from Dental Chair (X = 0.0, P01, P10, P11)
+    // Half-Height Island Sink & Modular Drawer Cabinet Dividing Desk from Dental Chair (X = 0.0, P01, P10, P11)
     addBox(floor1Group, -0.35, 0, -4.65, 0.35, 0.92, -2.05, MAT.whiteWood);
     addBox(floor1Group, -0.38, 0.92, -4.68, 0.38, 0.97, -2.02, MAT.marbleWhite);
+    [-4.15, -3.65, -3.15, -2.65].forEach(sz => {
+        addBox(floor1Group, -0.356, 0.04, sz - 0.004, -0.348, 0.91, sz + 0.004, MAT.seamGroove, false);
+        addBox(floor1Group, 0.348, 0.04, sz - 0.004, 0.356, 0.91, sz + 0.004, MAT.seamGroove, false);
+    });
+    [0.24, 0.48, 0.72].forEach(sy => {
+        addBox(floor1Group, -0.356, sy - 0.004, -4.64, 0.356, sy + 0.004, -2.06, MAT.seamGroove, false);
+    });
     addCyl(floor1Group, 0.0, 0.97, -3.0, 0.18, 0.16, 0.04, MAT.dentalWhite, 16, false); // Sink
     addCyl(floor1Group, -0.14, 0.97, -3.0, 0.014, 0.014, 0.22, MAT.chrome, 10, false); // Faucet
     // Back-to-back monitors on island
-    [-0.12, 0.12].forEach(mx => addBox(floor1Group, mx - 0.01, 1.0, -4.15, mx + 0.01, 1.34, -3.65, MAT.screen));
+    [-0.12, 0.12].forEach(mx => addBox(floor1Group, mx - 0.01, 1.0, -4.15, mx + 0.01, 1.34, -3.65, MAT.screenMacOS));
     addBox(floor1Group, -0.18, 1.35, -4.92, 0.18, 2.05, -4.88, MAT.blueChart, false);
 
     // Right Zone of Clinic T1: Sculpted Dental Unit + TV on Window (X: +2.6, Z: -3.2, P10, P11, P12)
     buildSculptedDentalUnit(floor1Group, 2.65, 0, -3.15, -Math.PI / 2, MAT);
-    addBeveledBox(floor1Group, 2.65, 1.85, -4.88, 0.95, 0.56, 0.03, 0.02, MAT.marbleBlack, 0.005);
-    addBox(floor1Group, 2.20, 1.59, -4.86, 3.10, 2.11, -4.855, MAT.screen, false);
+    addBeveledBox(floor1Group, 2.65, 1.57, -4.88, 0.95, 0.56, 0.03, 0.02, MAT.marbleBlack, 0.005);
+    addBox(floor1Group, 2.20, 1.59, -4.86, 3.10, 2.11, -4.855, MAT.tvGlossBlack, false);
     buildPottedPlant(floor1Group, 0.65, 0, -4.75, 1.0, MAT);
     buildPottedPlant(floor1Group, 4.45, 0, -4.75, 1.0, MAT);
 
@@ -2154,6 +2923,7 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     addBox(floor1Group, 4.92, 0, -5.15, 5.08, H1, -3.55, MAT.wallWhite);
     addBox(floor1Group, 4.92, 0, -2.55, 5.08, H1, -0.95, MAT.wallWhite);
     addBox(floor1Group, 4.92, 2.30, -3.55, 5.08, H1, -2.55, MAT.wallWhite);
+    addWallCutCap(floor1Group, 4.92, -5.15, 5.08, -0.95, H1, MAT);
     addArchitecturalDoor(floor1Group, interactiveDoors, {
         style: 'dark-fluted', mode: 'swing', name: 'Cửa Phòng Họp T1',
         x: 5.0, y: 0, z: -3.05, width: 1.0, height: 2.3, rotY: Math.PI / 2, hingeSide: -1, openAngle: Math.PI * 0.48
@@ -2163,20 +2933,30 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     buildLitBookcaseCredenza(floor1Group, 5.25, 0, -1.75, Math.PI / 2, 1.45, MAT);
     // Bottom Corridor Wall of Meeting Room (Z = -0.95)
     addBox(floor1Group, 5.0, 0, -1.03, 10.0, H1, -0.87, MAT.wallWhite);
+    addWallCutCap(floor1Group, 5.0, -1.03, 10.0, -0.87, H1, MAT);
 
     // Conference Table + 6 Chairs + Executive Desk + Projector + Dark Wood Slat TV Wall (P14, P15)
     buildConferenceSet(floor1Group, 6.9, 0, -3.05, MAT);
-    // Executive wood desk perpendicular at head of table (X = 8.45)
-    addBeveledBox(floor1Group, 8.45, 0.72, -3.05, 0.65, 0.05, 1.55, 0.05, MAT.darkWalnut, 0.01);
-    addBox(floor1Group, 8.20, 0, -3.72, 8.70, 0.72, -2.38, MAT.darkWalnut);
+    // Executive wood desk perpendicular at head of table (X = 8.45) + Silver Executive Laptop & Pad (P14)
+    addBeveledBox(floor1Group, 8.45, 0.72, -3.05, 0.65, 0.05, 1.55, 0.05, MAT.warmWood, 0.01);
+    addBox(floor1Group, 8.20, 0, -3.72, 8.70, 0.72, -2.38, MAT.warmWood);
+    addBox(floor1Group, 8.32, 0.77, -3.35, 8.64, 0.778, -2.75, MAT.marbleBlack, false);
+    addBox(floor1Group, 8.42, 0.778, -3.20, 8.60, 0.788, -2.90, MAT.chrome, false);
+    const execScreen = addBox(floor1Group, 8.58, 0.788, -3.20, 8.60, 0.98, -2.90, MAT.chrome, false);
+    execScreen.rotation.z = 0.22;
+    addBox(floor1Group, 8.572, 0.80, -3.185, 8.578, 0.96, -2.915, MAT.screenMacOS, false).rotation.z = 0.22;
     buildOfficeSwivelChair(floor1Group, 9.05, 0, -3.05, -Math.PI / 2, MAT.marbleBlack, MAT);
-    // Dark Fluted Walnut Rear Wall (X = 9.82) + Projection Screen + AC (P15)
+    // Dark Fluted Walnut Rear Wall (X = 9.82) + White-Framed Projection Screen + Plants & AC (P15)
     addBox(floor1Group, 9.80, 0, -5.05, 9.86, H1, -1.0, MAT.flutedWalnut);
-    addBox(floor1Group, 9.76, 1.05, -3.85, 9.79, 2.15, -2.25, MAT.screen);
+    addBox(floor1Group, 9.75, 1.02, -3.88, 9.78, 2.18, -2.22, MAT.whiteWood, false);
+    addBox(floor1Group, 9.73, 1.05, -3.85, 9.755, 2.15, -2.25, MAT.tvGlossBlack);
+    buildPottedPlant(floor1Group, 9.52, 0, -4.70, 1.05, MAT);
+    buildPottedPlant(floor1Group, 5.45, 0, -4.75, 0.85, MAT);
     addWallAC(floor1Group, 9.68, 2.65, -3.05, -Math.PI / 2, MAT);
-    // Ceiling Projector hanging at X=6.0, Z=-3.05 (P14, P15)
+    // Ceiling Projector with optical lens & silver body at X=5.85, Z=-3.05 (P14, P15)
     addCyl(floor1Group, 5.85, H1 - 0.55, -3.05, 0.02, 0.02, 0.55, MAT.marbleBlack, 8, false);
-    addBeveledBox(floor1Group, 5.85, H1 - 0.58, -3.05, 0.32, 0.10, 0.28, 0.03, MAT.marbleBlack, 0.005);
+    addBeveledBox(floor1Group, 5.85, H1 - 0.58, -3.05, 0.34, 0.11, 0.28, 0.03, MAT.marbleBlack, 0.005);
+    addCyl(floor1Group, 6.02, H1 - 0.54, -3.05, 0.04, 0.04, 0.04, MAT.chrome, 12, false).rotation.z = Math.PI / 2;
 
     // =========================================================================
     // ZONE 5: HÀNH LANG VÒM CUNG, CẦU THANG, TỦ GIÀY & CT X-QUANG (P16 - P20)
@@ -2184,17 +2964,19 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     // Cross-wall at X = 0.0 with Arched Portal Doorway into Stair Hall (Z: -0.95 to +0.85, P16)
     addBox(floor1Group, -0.08, 0, 0.85, 0.08, H1, 1.85, MAT.wallWhite);
     addBox(floor1Group, -0.08, 2.40, -0.95, 0.08, H1, 0.85, MAT.wallWhite);
+    addWallCutCap(floor1Group, -0.08, -0.95, 0.08, 1.85, H1, MAT);
     // Smooth arch curves at top corners of portal (P16)
     addArchWallNiche(floor1Group, 0.0, 2.05, -0.05, 1.80, 0.35, 0.16, Math.PI / 2, MAT.wallWhite, null, MAT);
 
     // Divider between Stair Hall & Locker Area (Z = +0.85, X: 0.0 to 2.2)
     addBox(floor1Group, 0.0, 0, 0.78, 2.15, H1, 0.92, MAT.wallWhite);
-    // Teal Fish-Scale Tile Wall + Floating Sink + Backlit Mirror under Stairs (X: 0.8..2.2, Z: 0.92, P16)
-    addBox(floor1Group, 0.65, 0, 0.93, 2.05, 2.6, 0.96, MAT.fishScale);
-    buildVanityCabinet(floor1Group, 1.35, 0, 1.24, 0, 0.85, 'wide-oval', MAT);
+    addWallCutCap(floor1Group, 0.0, 0.78, 2.15, 0.92, H1, MAT);
+    // Teal Fish-Scale Tile Wall + Floating Sink + Backlit Mirror Facing Open Stair Hall (-Z, P16!)
+    addBox(floor1Group, 0.65, 0, 0.74, 2.05, 2.6, 0.775, MAT.fishScale);
+    buildVanityCabinet(floor1Group, 1.35, 0, 0.48, Math.PI, 0.85, 'wide-oval', MAT);
 
-    // Locker / Shoe Cubby Unit (P17: X = 0.1..2.1, Z = 2.0..5.1)
-    buildCubbyLockerUnit(floor1Group, 1.95, 0, 3.4, -Math.PI / 2, MAT);
+    // Locker / Shoe Cubby Unit Facing -X into Locker Room (P17: X = 0.1..2.1, Z = 2.0..5.1)
+    buildCubbyLockerUnit(floor1Group, 1.95, 0, 3.4, Math.PI / 2, MAT);
     addArchitecturalDoor(floor1Group, interactiveDoors, {
         style: 'dark-fluted', mode: 'swing', name: 'Cửa Kho Tủ Giày T1',
         x: 0.0, y: 0, z: 1.35, width: 0.82, height: 2.2, rotY: Math.PI / 2, hingeSide: 1, openAngle: -Math.PI * 0.45
@@ -2203,11 +2985,13 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
     // Main Marble Staircase T1 -> T2 + Vertical White Rods (X: 2.3 to 4.7, Z: 4.95 down to 1.0, P16)
     buildStaircase(floor1Group, 2.35, 4.75, 4.85, 1.05, 0.0, 3.4, MAT);
     addBox(floor1Group, 4.82, 0, 0.85, 4.98, H1, 5.15, MAT.wallWhite); // Wall right of stairs
+    addWallCutCap(floor1Group, 4.82, 0.85, 4.98, 5.15, H1, MAT);
 
     // X-Ray Corridor & Lead Doors (X: 5.0 to 10.0, Z: -0.95 to +1.05, P18)
     addBox(floor1Group, 5.0, 0, 0.98, 6.2, H1, 1.12, MAT.wallWhite);
     addBox(floor1Group, 7.2, 0, 0.98, 9.85, H1, 1.12, MAT.wallWhite);
     addBox(floor1Group, 6.2, 2.30, 0.98, 7.2, H1, 1.12, MAT.wallWhite);
+    addWallCutCap(floor1Group, 5.0, 0.98, 9.85, 1.12, H1, MAT);
 
     // Dark doors in X-Ray corridor + Stainless Lead Sliding Door "X - QUANG" + TV & Console (P18)
     addArchitecturalDoor(floor1Group, interactiveDoors, {
@@ -2218,19 +3002,26 @@ function buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatin
         style: 'lead-sliding', mode: 'sliding', name: 'Cửa Bọc Chì X-Quang CT',
         x: 6.70, y: 0, z: 1.05, width: 1.02, height: 2.30, rotY: 0, slideDist: 0.98, sign: 'X - QUANG'
     }, MAT);
-    // Wall TV + Floating Console Shelf outside X-Quang door (X = 8.15, Z = 0.96, P18)
-    addBox(floor1Group, 7.65, 1.15, 0.93, 8.65, 1.75, 0.97, MAT.screen);
+    // Wall TV + Floating Console Shelf + Keyboard/Mouse + Wall Intercom outside X-Quang door (X = 8.15, Z = 0.96, P18)
+    addBox(floor1Group, 7.65, 1.15, 0.93, 8.65, 1.75, 0.97, MAT.tvGlossBlack);
     addBeveledBox(floor1Group, 8.15, 0.82, 0.82, 1.05, 0.14, 0.28, 0.03, MAT.whiteWood, 0.008);
+    addBox(floor1Group, 7.95, 0.96, 0.78, 8.22, 0.975, 0.88, MAT.marbleBlack, false); // Keyboard
+    addBox(floor1Group, 8.28, 0.96, 0.80, 8.34, 0.975, 0.86, MAT.marbleBlack, false); // Mouse
+    addBeveledBox(floor1Group, 7.36, 1.42, 0.95, 0.12, 0.18, 0.03, 0.01, MAT.dentalWhite, 0.003); // Intercom P18
 
     // Phòng CT Cone Beam (X: 5.0 to 9.1, Z: 1.1 to 5.15, P19, P20)
     addBox(floor1Group, 9.0, 0, 1.1, 9.16, H1, 5.15, MAT.wallWhite); // Technical shaft wall
+    addWallCutCap(floor1Group, 9.0, 1.1, 9.16, 5.15, H1, MAT);
     // Rounded-Corner World Map LED Feature Wall on Bottom Wall (Z = 5.08, P20)
     addArchWallNiche(floor1Group, 7.05, 0.12, 5.06, 3.65, 2.55, 0.06, Math.PI, MAT.worldMapWall, MAT.coveWarm, MAT);
     // CT Cone Beam Scanner (P20)
     buildCTScanner(floor1Group, 7.05, 0, 4.15, 0, MAT);
-    // Glowing Logo Sign & Curved Console Table inside CT room (X = 8.95, P19, P20)
+    // Glowing Logo Sign & Arched Dual U-Leg Console Table with Floral Vase inside CT room (X = 8.95, P19, P20)
     addBox(floor1Group, 8.94, 1.35, 2.25, 8.98, 2.05, 3.85, MAT.logoWall);
-    addBeveledBox(floor1Group, 8.72, 0.35, 3.05, 0.35, 0.72, 1.15, 0.08, MAT.wallCream, 0.01);
+    addBeveledBox(floor1Group, 8.75, 0.72, 3.05, 0.34, 0.06, 1.12, 0.06, MAT.wallCream, 0.01);
+    [2.68, 2.98, 3.12, 3.42].forEach(lz => addCyl(floor1Group, 8.75, 0.0, lz, 0.06, 0.06, 0.72, MAT.wallCream, 12));
+    addCyl(floor1Group, 8.75, 0.78, 3.05, 0.045, 0.055, 0.16, MAT.glassClear, 12, false); // Mini vase P19
+    buildPottedPlant(floor1Group, 8.75, 0.88, 3.05, 0.32, MAT);
     addBox(floor1Group, 8.96, 1.35, 1.45, 8.98, 1.95, 1.95, MAT.blueChart, false);
 
     // =========================================================================
@@ -2292,7 +3083,9 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     balcDeck.receiveShadow = true;
     floor2Group.add(balcDeck);
 
-    // Ornate Balcony Guardrail along Left (-11.0) & Top (-6.0)
+    // Ornate Balcony Guardrail + Parapet Curb + Outdoor Planter Boxes (P21)
+    addBox(floor2Group, -11.04, Y2 - 0.02, -6.04, -10.88, Y2 + 0.10, 5.3, MAT.whiteWood, false);
+    addBox(floor2Group, -10.9, Y2 - 0.02, -6.04, 10.0, Y2 + 0.10, -5.88, MAT.whiteWood, false);
     addBox(floor2Group, -11.0, Y2 + 0.92, -5.8, -10.92, Y2 + 0.98, 5.3, MAT.gold, false);
     addBox(floor2Group, -10.8, Y2 + 0.92, -6.0, 10.0, Y2 + 0.98, -5.92, MAT.gold, false);
     for (let rx = -10.5; rx <= 9.8; rx += 0.65) {
@@ -2301,6 +3094,8 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     for (let rz = -5.5; rz <= 5.0; rz += 0.65) {
         addBox(floor2Group, -11.0, Y2, rz - 0.02, -10.94, Y2 + 0.95, rz + 0.02, MAT.whiteWood, false);
     }
+    [-8.5, -3.5, 2.5].forEach(bx => buildPottedPlant(floor2Group, bx, Y2, -5.60, 0.72, MAT));
+    [-3.0, 2.0].forEach(bz => buildPottedPlant(floor2Group, -10.55, Y2, bz, 0.72, MAT));
 
     // 2. Floor 2 Slab WITH REAL STAIRWELL OPENING (X: 2.25..4.85, Z: 1.0..5.1)
     const slabShape = new THREE.Shape();
@@ -2325,11 +3120,26 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     slabMesh.receiveShadow = true;
     floor2Group.add(slabMesh);
 
-    // 3. Exterior Perimeter Walls T2 + Structural Columns
-    addBox(floor2Group, -10.05, Y2, -5.3, -9.85, Y2 + H2, 5.3, MAT.wallWhite);  // Left Front Wall
-    addBox(floor2Group, 9.85, Y2, -5.3, 10.05, Y2 + H2, 5.3, MAT.wallWhite);    // Right Rear Wall
-    addBox(floor2Group, -10.0, Y2, -5.35, 10.0, Y2 + H2, -5.15, MAT.wallWhite); // Top Exterior Wall
+    // 3. Exterior Perimeter Walls T2 WITH REAL PUNCHED WINDOW & DOOR OPENINGS + Slate Cut Caps (P21, P31, P35, P38, P44)
+    addWallWithOpenings(floor2Group, 'z', -10.05, -9.85, Y2, H2, -5.3, 5.3, [
+        { c: -4.15, w: 1.15, y1: 0.85, y2: 2.10 }, // Aesthetic top-left window
+        { c: -1.85, w: 1.15, y1: 0.85, y2: 2.10 }, // Aesthetic bottom-left window
+        { c: 3.00,  w: 1.85, y1: 0.85, y2: 2.10 }  // RHM T2 window
+    ], MAT.wallWhite, MAT);
+    addWallWithOpenings(floor2Group, 'z', 9.85, 10.05, Y2, H2, -5.3, 5.3, [
+        { c: -3.15, w: 2.05, y1: 0.85, y2: 2.10 }, // Hậu phẫu right window
+        { c: 3.85,  w: 1.65, y1: 0.85, y2: 2.10 }  // Implant right window
+    ], MAT.wallWhite, MAT);
+    addWallWithOpenings(floor2Group, 'x', -5.35, -5.15, Y2, H2, -10.0, 10.0, [
+        { c: -7.50, w: 1.35, y1: 0.85, y2: 2.10 }, // Aesthetic top window
+        { c: -4.10, w: 0.88, y1: 0.00, y2: 2.25 }, // Spa balcony door
+        { c: -2.20, w: 1.75, y1: 0.85, y2: 2.10 }, // Spa top window
+        { c: 0.90,  w: 0.88, y1: 0.00, y2: 2.25 }, // Studio balcony door
+        { c: 2.80,  w: 1.75, y1: 0.85, y2: 2.10 }, // Studio top window
+        { c: 8.15,  w: 1.95, y1: 0.85, y2: 2.10 }  // Hậu phẫu top window
+    ], MAT.wallWhite, MAT);
     addBox(floor2Group, -10.0, Y2, 5.15, 10.0, Y2 + H2, 5.35, MAT.wallWhite);   // Bottom Exterior Wall
+    addWallCutCap(floor2Group, -10.0, 5.15, 10.0, 5.35, Y2 + H2, MAT);
 
     // Columns
     [-10.0, -5.0, 0.0, 5.0, 10.0].forEach(cx => {
@@ -2367,13 +3177,17 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     addBox(floor2Group, -3.8, Y2, -0.92, 0.2, Y2 + H2, -0.78, MAT.wallWhite);
     addBox(floor2Group, 1.2, Y2, -0.92, 5.1, Y2 + H2, -0.78, MAT.wallWhite);
     addBox(floor2Group, 6.1, Y2, -0.92, 10.0, Y2 + H2, -0.78, MAT.wallWhite);
-    // Transoms above doors
+    // Transoms above doors + continuous slate cut-cap along corridor spine
     [-5.6, -4.3, 0.7, 5.6].forEach(dx => addBox(floor2Group, dx - 0.5, Y2 + 2.25, -0.92, dx + 0.5, Y2 + H2, -0.78, MAT.wallWhite));
+    addWallCutCap(floor2Group, -10.0, -0.92, 10.0, -0.78, Y2 + H2, MAT);
 
-    // Room Dividing Walls (Top Row)
+    // Room Dividing Walls (Top Row) + slate plan cut-caps
     addBox(floor2Group, -5.08, Y2, -5.15, -4.92, Y2 + H2, -0.92, MAT.wallWhite); // Thẩm Mỹ / Spa
+    addWallCutCap(floor2Group, -5.08, -5.15, -4.92, -0.92, Y2 + H2, MAT);
     addBox(floor2Group, -0.08, Y2, -5.15, 0.08, Y2 + H2, -0.92, MAT.wallWhite);  // Spa / Lounge
+    addWallCutCap(floor2Group, -0.08, -5.15, 0.08, -0.92, Y2 + H2, MAT);
     addBox(floor2Group, 4.92, Y2, -5.15, 5.08, Y2 + H2, -0.92, MAT.wallWhite);   // Lounge / Hậu Phẫu
+    addWallCutCap(floor2Group, 4.92, -5.15, 5.08, -0.92, Y2 + H2, MAT);
 
     // 1. PHÒNG PHẪU THUẬT THẨM MỸ (X: -10.0 to -5.0, Z: -5.15 to -0.85, P34-P37)
     addArchitecturalDoor(floor2Group, interactiveDoors, {
@@ -2383,20 +3197,32 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     // 2 Sculpted Tan Aesthetic Reclining Chairs + Ring Lamps + Acrylic Carts (P35, P36, P37)
     buildAestheticChair(floor2Group, -8.35, Y2, -2.95, 0, MAT);
     buildAestheticChair(floor2Group, -6.55, Y2, -2.95, 0, MAT);
-    // White mobile hydro-facial beauty tower near top window (P36)
-    addBeveledBox(floor2Group, -7.45, Y2 + 0.52, -4.65, 0.36, 1.04, 0.38, 0.06, MAT.dentalWhite, 0.01);
-    // 4 Recessed Arch Niches along dividing wall X = -5.08 (P35, P37)
+    // White mobile hydro-facial beauty tower with touchscreen + scanning wand near top window (P35, P36)
+    addBeveledBox(floor2Group, -7.45, Y2, -4.65, 0.36, 1.04, 0.38, 0.06, MAT.dentalWhite, 0.01);
+    addBox(floor2Group, -7.60, Y2 + 1.04, -4.60, -7.30, Y2 + 1.24, -4.54, MAT.screenDentalArch, false).rotation.x = -0.35;
+    addBox(floor2Group, -7.72, Y2 + 0.82, -4.65, -7.65, Y2 + 1.15, -4.58, MAT.chrome, false);
+    // 2 Framed Portraits & Skincare Chart cleanly centered on SOLID walls (ZERO window collision!)
+    const fp1 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.025), MAT.makePortraitMat('#bae6fd', '#3b271a'));
+    fp1.position.set(-9.12, Y2 + 1.52, -5.12); floor2Group.add(fp1);
+    const fp2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.68, 0.025), MAT.makePortraitMat('#fecaca', '#4a2518'));
+    fp2.position.set(-5.88, Y2 + 1.52, -5.12); floor2Group.add(fp2);
+    // Blue Hygiene Poster cleanly on wide central solid wall pier (Z = -3.00 between the 2 left windows!)
+    addBox(floor2Group, -9.82, Y2 + 1.25, -3.22, -9.80, Y2 + 1.85, -2.78, MAT.blueChart, false);
+    // 4 Recessed Rich Mocha Arch Niches along dividing wall X = -5.08 (P35, P37)
     for (let i = 0; i < 4; i++) {
         addArchWallNiche(floor2Group, -5.10, Y2 + 0.05, -4.45 + i * 0.92, 0.72, 2.35, 0.04, -Math.PI / 2, MAT.wallArchTan, null, MAT);
     }
-    // White Drawer Vanity + Vessel Sink + Curved Peach Side Console + Wide Oval LED Mirror (P36, P37)
+    // White Drawer Vanity + Curved Peach Console Side Table + Red-Rose Bouquet Vase + Tall Corner Plant (P36, P37)
     buildVanityCabinet(floor2Group, -7.8, Y2, -1.24, 0, 1.85, 'wide-oval', MAT);
-    addBeveledBox(floor2Group, -6.55, Y2 + 0.40, -1.16, 0.65, 0.80, 0.38, 0.16, MAT.wallPeach, 0.01);
-    // 3 White Casement Windows (2 on X=-10.0, 1 on Z=-5.15, P35, P36) + AC
-    addWhiteCasementWindow(floor2Group, -9.85, Y2 + 0.85, -3.95, 1.45, 1.25, Math.PI / 2, 2, MAT);
-    addWhiteCasementWindow(floor2Group, -9.85, Y2 + 0.85, -1.95, 1.25, 1.25, Math.PI / 2, 2, MAT);
-    addWhiteCasementWindow(floor2Group, -7.5, Y2 + 0.85, -5.14, 1.75, 1.25, 0, 2, MAT);
-    addWallAC(floor2Group, -9.76, Y2 + 2.55, -2.95, Math.PI / 2, MAT);
+    addBeveledBox(floor2Group, -6.55, Y2, -1.16, 0.65, 0.80, 0.38, 0.16, MAT.wallPeach, 0.01);
+    addCyl(floor2Group, -6.55, Y2 + 0.80, -1.16, 0.075, 0.095, 0.22, MAT.marbleWhite, 14, false);
+    buildPottedPlant(floor2Group, -6.55, Y2 + 0.96, -1.16, 0.52, MAT);
+    buildPottedPlant(floor2Group, -9.35, Y2, -1.25, 0.95, MAT);
+    // 3 Punched Casement Windows aligned to wall openings + AC centered cleanly over middle pier (P35, P36)
+    addWhiteCasementWindow(floor2Group, -9.95, Y2 + 0.85, -4.15, 1.15, 1.25, Math.PI / 2, 2, MAT);
+    addWhiteCasementWindow(floor2Group, -9.95, Y2 + 0.85, -1.85, 1.15, 1.25, Math.PI / 2, 2, MAT);
+    addWhiteCasementWindow(floor2Group, -7.50, Y2 + 0.85, -5.25, 1.35, 1.25, 0, 2, MAT);
+    addWallAC(floor2Group, -9.76, Y2 + 2.55, -3.00, Math.PI / 2, MAT);
 
     // 2. PHÒNG TRỊ LIỆU SPA & MASSAGE (X: -5.0 to 0.0, Z: -5.15 to -0.85, P34, P38-P40)
     addArchitecturalDoor(floor2Group, interactiveDoors, {
@@ -2413,9 +3239,11 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     floor2Group.add(lotusPanel);
     // Right Wall: Vertical Scalloped Wavy Fluted Relief Wall (X = -0.10, P38)
     buildScallopedSpaWall(floor2Group, -0.10, Y2, -3.0, 4.05, H2 - 0.1, -Math.PI / 2, MAT);
-    // Vanity + Curved Peach Side Console + Wide Oval Mirror on Z = -1.24 (P38, P39)
+    // Vanity + Curved Peach Side Console with Floral Bouquet + Wide Oval Mirror on Z = -1.24 (P38, P39)
     buildVanityCabinet(floor2Group, -2.55, Y2, -1.24, 0, 1.75, 'wide-oval', MAT);
-    addBeveledBox(floor2Group, -1.35, Y2 + 0.40, -1.16, 0.65, 0.80, 0.38, 0.16, MAT.wallPeach, 0.01);
+    addBeveledBox(floor2Group, -1.35, Y2, -1.16, 0.65, 0.80, 0.38, 0.16, MAT.wallPeach, 0.01);
+    addCyl(floor2Group, -1.35, Y2 + 0.80, -1.16, 0.075, 0.095, 0.20, MAT.marbleWhite, 14, false);
+    buildPottedPlant(floor2Group, -1.35, Y2 + 0.95, -1.16, 0.45, MAT);
     // Exterior Window + Glass Balcony Door + AC (Z = -5.15, P38, P40)
     addWhiteCasementWindow(floor2Group, -2.2, Y2 + 0.85, -5.14, 1.75, 1.25, 0, 2, MAT);
     addArchitecturalDoor(floor2Group, interactiveDoors, {
@@ -2429,7 +3257,7 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
         style: 'white-multipane', mode: 'swing', name: 'Cửa Phòng Studio / Lounge',
         x: 0.7, y: Y2, z: -0.85, width: 0.96, height: 2.25, rotY: 0, hingeSide: -1, openAngle: Math.PI * 0.45, sign: 'STUDIO'
     }, MAT);
-    // Floating Makeup Counter + 3 Circular Backlit Mirrors + 3 Plush Stools along X = 0.12 (P42)
+    // Floating Makeup Counter + 3 Circular Backlit Mirrors + Brushes/Perfume Jars + 3 Plush Stools along X = 0.12 (P42)
     addBeveledBox(floor2Group, 0.38, Y2 + 0.74, -3.0, 0.48, 0.12, 2.75, 0.04, MAT.whiteWood, 0.01);
     [-3.85, -3.0, -2.15].forEach(mz => {
         const ringM = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.02, 24), MAT.chrome);
@@ -2440,20 +3268,28 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
         haloM.rotation.y = Math.PI / 2;
         haloM.position.set(0.13, Y2 + 1.48, mz);
         floor2Group.add(haloM);
-        // Plush round ottoman stool
+        // Plush round cream ottoman stool + makeup brush jar on counter
         addCyl(floor2Group, 0.72, Y2, mz, 0.22, 0.21, 0.46, MAT.fabricCream, 20);
+        addCyl(floor2Group, 0.44, Y2 + 0.86, mz + 0.18, 0.035, 0.032, 0.09, MAT.gold, 10, false);
+        addBox(floor2Group, 0.36, Y2 + 0.86, mz - 0.15, 0.48, Y2 + 0.89, mz + 0.02, MAT.wallPeach, false);
     });
-    // Long Sofa + 2 Armchairs + Hex Coffee Table (P42, P43)
+    // Long Sofa + 2 Armchairs + Hex Coffee Table + 2 Potted Corner Plants (P42, P43)
     buildSofa(floor2Group, 4.05, Y2, -3.0, -Math.PI / 2, 2.25, MAT.fabricNavy, MAT);
     buildBarrelArmchair(floor2Group, 2.65, Y2, -4.45, 0, MAT.fabricCream, MAT);
     buildBarrelArmchair(floor2Group, 2.65, Y2, -1.55, Math.PI, MAT.fabricCream, MAT);
     buildHexCoffeeTableSet(floor2Group, 2.65, Y2, -3.0, MAT);
-    // Right Wall: Fluted Cream Paneling + Glowing Ring Sign + 2 Brass Floor Lamps (X = 4.88, P43)
+    buildPottedPlant(floor2Group, 0.55, Y2, -4.65, 1.05, MAT);
+    buildPottedPlant(floor2Group, 4.45, Y2, -4.65, 0.90, MAT);
+    // Right Wall: Fluted Cream Paneling + Glowing Ring Sign with Centered Slogan Text + 2 Brass Floor Lamps (X = 4.88, P43)
     addBox(floor2Group, 4.86, Y2, -5.0, 4.92, Y2 + H2, -1.0, MAT.flutedCream);
     const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.022, 8, 36), MAT.coveWarm);
     haloRing.rotation.y = Math.PI / 2;
     haloRing.position.set(4.84, Y2 + 1.68, -3.0);
     floor2Group.add(haloRing);
+    const ringTxt = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.20), MAT.makeSignMat("HERE COME'S THE BEST DENTISTS", 'rgba(0,0,0,0)', '#8c6b43'));
+    ringTxt.rotation.y = -Math.PI / 2;
+    ringTxt.position.set(4.82, Y2 + 1.68, -3.0);
+    floor2Group.add(ringTxt);
     [-4.35, -1.65].forEach(lz => {
         addCyl(floor2Group, 4.55, Y2, lz, 0.14, 0.14, 0.03, MAT.gold, 14);
         addCyl(floor2Group, 4.55, Y2 + 0.03, lz, 0.018, 0.018, 1.42, MAT.gold, 8);
@@ -2473,23 +3309,44 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     }, MAT);
     // Entry alcove wall (X = 6.25, Z: -5.15..-2.3, P21)
     addBox(floor2Group, 6.20, Y2, -5.15, 6.32, Y2 + H2, -2.35, MAT.wallWhite);
-    // Double Bed with Under-Bed Warm LED Glow (X = 8.15, Z = -3.95, P44)
+    addWallCutCap(floor2Group, 6.20, -5.15, 6.32, -2.35, Y2 + H2, MAT);
+    // Double Bed with Striped Modern Duvet & Under-Bed Warm LED Glow (X = 8.15, Z = -3.95, P44, P45)
     addBox(floor2Group, 7.25, Y2 + 0.01, -4.90, 9.05, Y2 + 0.05, -2.95, MAT.coveWarm, false);
     addBeveledBox(floor2Group, 8.15, Y2 + 0.05, -3.95, 1.85, 0.36, 2.02, 0.06, MAT.spaLinen, 0.015);
-    addBeveledBox(floor2Group, 8.15, Y2 + 0.40, -3.85, 1.72, 0.16, 1.88, 0.05, MAT.fabricCream, 0.02);
+    addBeveledBox(floor2Group, 8.15, Y2 + 0.40, -3.85, 1.72, 0.16, 1.88, 0.05, MAT.stripedDuvet, 0.02);
     addBeveledBox(floor2Group, 7.72, Y2 + 0.56, -4.55, 0.65, 0.12, 0.38, 0.05, MAT.fabricCream, 0.015);
     addBeveledBox(floor2Group, 8.58, Y2 + 0.56, -4.55, 0.65, 0.12, 0.38, 0.05, MAT.fabricCream, 0.015);
-    // Desk + Chair beside bed (X = 6.75, P44)
+    // Desk + Chair + Flower Vase beside bed (X = 6.75, P44, P46)
     addBeveledBox(floor2Group, 6.75, Y2 + 0.72, -4.65, 0.85, 0.04, 0.52, 0.03, MAT.whiteWood, 0.008);
     addBox(floor2Group, 6.35, Y2, -4.88, 6.40, Y2 + 0.72, -4.42, MAT.gold, false);
     addBox(floor2Group, 7.10, Y2, -4.88, 7.15, Y2 + 0.72, -4.42, MAT.gold, false);
+    addCyl(floor2Group, 6.95, Y2 + 0.74, -4.70, 0.04, 0.05, 0.14, MAT.glassClear, 10, false);
+    buildPottedPlant(floor2Group, 6.95, Y2 + 0.84, -4.70, 0.28, MAT);
     buildCafeGoldChair(floor2Group, 6.75, Y2, -4.15, Math.PI, MAT.fabricTaupe, MAT);
-    // 4-Door Wardrobe with 9 Lower Drawers (Z = -1.25, P45, P46)
+    // 4-Door Wardrobe with Upper Wood Cubbies & 9 Lower Drawers + Crisp Seam Grooves (Z = -1.25, P45, P46)
     addBox(floor2Group, 7.2, Y2, -1.55, 9.75, Y2 + 2.65, -0.95, MAT.whiteWood);
     addBox(floor2Group, 7.2, Y2, -1.56, 9.75, Y2 + 0.78, -1.54, MAT.wallCream);
-    // 2 Triple White Casement Windows (P44, P45) + 6 Botanical Frames (P46) + AC
-    addWhiteCasementWindow(floor2Group, 8.15, Y2 + 0.85, -5.14, 1.95, 1.25, 0, 3, MAT);
-    addWhiteCasementWindow(floor2Group, 9.84, Y2 + 0.85, -3.15, 2.05, 1.25, -Math.PI / 2, 3, MAT);
+    addBox(floor2Group, 7.2, Y2 + 2.25, -1.56, 9.75, Y2 + 2.65, -1.54, MAT.wallPeach);
+    [7.84, 8.48, 9.12].forEach(gx => addBox(floor2Group, gx - 0.004, Y2 + 0.78, -1.565, gx + 0.004, Y2 + 2.25, -1.552, MAT.seamGroove, false));
+    [8.05, 8.90].forEach(gx => addBox(floor2Group, gx - 0.004, Y2 + 0.04, -1.568, gx + 0.004, Y2 + 0.78, -1.555, MAT.seamGroove, false));
+    [0.26, 0.52, 0.78, 2.25].forEach(gy => addBox(floor2Group, 7.2, Y2 + gy - 0.004, -1.568, 9.75, Y2 + gy + 0.004, -1.555, MAT.seamGroove, false));
+    for (let c = 0; c < 3; c++) {
+        for (let r = 0; r < 3; r++) {
+            const dx = 7.62 + c * 0.85, dy = Y2 + 0.14 + r * 0.22;
+            addBox(floor2Group, dx - 0.04, dy, -1.57, dx + 0.04, dy + 0.025, -1.555, MAT.gold, false);
+        }
+    }
+    // 6 Botanical Framed Artworks (3x2 grid) on Cream Wall opposite Bed (X = 6.34, P46)
+    for (let col = 0; col < 3; col++) {
+        for (let row = 0; row < 2; row++) {
+            const art = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.36, 0.28), MAT.botanicalMini);
+            art.position.set(6.34, Y2 + 1.55 + row * 0.44, -4.35 + col * 0.42);
+            floor2Group.add(art);
+        }
+    }
+    // 2 Triple White Casement Windows centered in punched wall cutouts (P44, P45) + AC
+    addWhiteCasementWindow(floor2Group, 8.15, Y2 + 0.85, -5.25, 1.95, 1.25, 0, 3, MAT);
+    addWhiteCasementWindow(floor2Group, 9.95, Y2 + 0.85, -3.15, 2.05, 1.25, -Math.PI / 2, 3, MAT);
     addWallAC(floor2Group, 9.75, Y2 + 2.55, -3.15, -Math.PI / 2, MAT);
 
     // =========================================================================
@@ -2505,17 +3362,18 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     }, MAT);
 
     addBox(floor2Group, -5.08, Y2, 0.85, -4.92, Y2 + H2, 5.15, MAT.wallWhite); // Wall into WC
+    addWallCutCap(floor2Group, -5.08, 0.85, -4.92, 5.15, Y2 + H2, MAT);
     // Warm Peach Arched Feature Wall + HALO LED + Mounted TV on Z = 5.10 (P31, P32 - Bản 24-11!)
     addArchWallNiche(floor2Group, -7.5, Y2, 5.06, 3.35, 2.55, 0.08, Math.PI, MAT.wallPeach, MAT.coveWarm, MAT);
-    addBeveledBox(floor2Group, -7.5, Y2 + 1.50, 4.98, 1.38, 0.78, 0.03, 0.02, MAT.marbleBlack, 0.004);
-    addBox(floor2Group, -8.15, Y2 + 1.15, 4.95, -6.85, Y2 + 1.85, 4.97, MAT.screen, false);
+    addBeveledBox(floor2Group, -7.5, Y2 + 1.11, 4.98, 1.38, 0.78, 0.03, 0.02, MAT.marbleBlack, 0.004);
+    addBox(floor2Group, -8.15, Y2 + 1.15, 4.95, -6.85, Y2 + 1.85, 4.97, MAT.tvGlossBlack, false);
     // Sculpted Dental Unit T2 facing -X window (P31, P32)
     buildSculptedDentalUnit(floor2Group, -7.55, Y2, 3.05, Math.PI / 2, MAT);
     // Vanity Cabinet + Tall Oval Mirror + Gold Vertical Strips on X = -5.12 (P32)
     buildVanityCabinet(floor2Group, -5.38, Y2, 2.5, -Math.PI / 2, 2.25, 'tall-oval', MAT);
-    // White 4-pane window on X = -9.85 + Blue chart + AC (P31)
-    addWhiteCasementWindow(floor2Group, -9.85, Y2 + 0.85, 3.0, 1.95, 1.25, Math.PI / 2, 2, MAT);
-    addBox(floor2Group, -9.82, Y2 + 1.25, 4.15, -9.79, Y2 + 1.95, 4.65, MAT.blueChart, false);
+    // Punched Casement Window centered cleanly in wall opening + Clear Chart Margin + AC (P31)
+    addWhiteCasementWindow(floor2Group, -9.95, Y2 + 0.85, 3.0, 1.85, 1.25, Math.PI / 2, 2, MAT);
+    addBox(floor2Group, -9.82, Y2 + 1.25, 4.30, -9.79, Y2 + 1.90, 4.78, MAT.blueChart, false);
     addWallAC(floor2Group, -9.76, Y2 + 2.55, 3.0, Math.PI / 2, MAT);
 
     // 2. CỤM WC NAM & NỮ T2 (X: -5.0 to -2.2, Z: 0.85 to 5.15, P30)
@@ -2555,31 +3413,47 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
         x: 0.48, y: Y2, z: 0.85, width: 0.92, height: 2.30, rotY: 0, hingeSide: 1, openAngle: -Math.PI * 0.45, sign: 'XỬ LÝ'
     }, MAT);
 
+    // Center Overhead Plaque "XỬ LÝ DỤNG CỤ" spanning between glass doors (P27)
+    const xldcG = new THREE.Group();
+    xldcG.position.set(0.0, Y2 + 2.72, 0.85);
+    addBox(xldcG, -0.58, -0.10, -0.016, 0.58, 0.10, 0.016, MAT.gold, false);
+    const xldcF = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 0.19), MAT.makeSignMat('XỬ LÝ DỤNG CỤ'));
+    xldcF.position.z = 0.019; xldcG.add(xldcF);
+    const xldcB = xldcF.clone(); xldcB.rotation.y = Math.PI; xldcB.position.z = -0.019; xldcG.add(xldcB);
+    floor2Group.add(xldcG);
+
     // Center dividing glass partition between Vô Trùng & Xử Lý (X = 0.0, P27, P28)
     addStraightGlassWall(floor2Group, 0.0, Y2, 0.9, 0.0, Y2 + H2, 5.1, MAT, false);
     addBox(floor2Group, 2.02, Y2, 0.85, 2.18, Y2 + H2, 5.15, MAT.wallWhite); // Wall into stairs
-    // Left Bay (Vô Trùng): L-Counter + Upper Cabinets + Peach Glass Backsplash + Double Sink (P28)
+    addWallCutCap(floor2Group, 2.02, 0.85, 2.18, 5.15, Y2 + H2, MAT);
+    // Left Bay (Vô Trùng): L-Counter + Upper Cabinets + Peach Glass Backsplash + Medical Chart + Double Sink (P28)
     addBox(floor2Group, -2.05, Y2, 4.45, -0.1, Y2 + 0.86, 5.12, MAT.whiteWood);
     addBox(floor2Group, -2.05, Y2, 2.25, -1.42, Y2 + 0.86, 4.45, MAT.whiteWood);
     addBox(floor2Group, -2.06, Y2 + 0.86, 4.42, -0.08, Y2 + 0.91, 5.13, MAT.marbleWhite);
     addBox(floor2Group, -2.06, Y2 + 0.86, 2.22, -1.40, Y2 + 0.91, 4.42, MAT.marbleWhite);
-    // Peach glass backsplash & upper cabinets
+    // Peach glass backsplash, under-cabinet LED & medical chart (P28)
     addBox(floor2Group, -2.04, Y2 + 0.91, 5.05, -0.1, Y2 + 1.62, 5.10, MAT.wallPeach);
+    addBox(floor2Group, -2.04, Y2 + 0.91, 4.42, -1.41, Y2 + 1.62, 4.46, MAT.wallPeach);
+    addBox(floor2Group, -1.35, Y2 + 2.05, 5.03, -0.85, Y2 + 2.55, 5.05, MAT.blueChart, false);
     addBox(floor2Group, -2.04, Y2 + 1.62, 4.65, -0.1, Y2 + 2.75, 5.12, MAT.whiteWood);
     addBox(floor2Group, -1.35, Y2 + 0.88, 4.55, -0.55, Y2 + 0.92, 4.95, MAT.marbleBlack, false); // Double black sink
     addCyl(floor2Group, -0.95, Y2 + 0.92, 5.0, 0.016, 0.016, 0.30, MAT.chrome, 10, false);
 
-    // Right Bay (Xử Lý): Counter + Black 2-Door UV Cabinet Glowing Blue + White Autoclave (P27, P29)
+    // Right Bay (Xử Lý): Counter + Peach Backsplash + Black 2-Door UV Cabinet with Glowing Mesh Racks + Autoclave (P27, P29)
     addBox(floor2Group, 0.1, Y2, 4.45, 2.0, Y2 + 0.86, 5.12, MAT.whiteWood);
     addBox(floor2Group, 1.38, Y2, 2.25, 2.0, Y2 + 0.86, 4.45, MAT.whiteWood);
     addBox(floor2Group, 0.08, Y2 + 0.86, 4.42, 2.02, Y2 + 0.91, 5.13, MAT.marbleWhite);
     addBox(floor2Group, 1.36, Y2 + 0.86, 2.22, 2.02, Y2 + 0.91, 4.42, MAT.marbleWhite);
+    addBox(floor2Group, 0.1, Y2 + 0.91, 5.05, 2.0, Y2 + 1.62, 5.10, MAT.wallPeach);
     addBox(floor2Group, 0.1, Y2 + 1.62, 4.65, 2.0, Y2 + 2.75, 5.12, MAT.whiteWood);
-    // Tall Black 2-Door UV Cabinet glowing blue inside (P27, P29)
+    addBox(floor2Group, 0.75, Y2 + 2.05, 5.03, 1.25, Y2 + 2.55, 5.05, MAT.blueChart, false);
+    // Tall Black 2-Door UV Cabinet with internal cobalt wire racks (P29)
     addBox(floor2Group, 1.40, Y2, 1.35, 1.98, Y2 + 1.95, 2.15, MAT.marbleBlack);
     addBox(floor2Group, 1.38, Y2 + 0.25, 1.42, 1.42, Y2 + 1.85, 2.08, MAT.uvBlue, false);
-    // White Tabletop Autoclave Class-B (P29)
+    [0.58, 0.98, 1.38].forEach(ry => addBox(floor2Group, 1.375, Y2 + ry, 1.41, 1.425, Y2 + ry + 0.025, 2.09, MAT.chrome, false));
+    // White Tabletop Autoclave Class-B + Digital Panel (P29)
     addBeveledBox(floor2Group, 1.68, Y2 + 0.91, 2.75, 0.48, 0.44, 0.56, 0.04, MAT.dentalWhite, 0.01);
+    addBox(floor2Group, 1.435, Y2 + 1.22, 2.55, 1.44, Y2 + 1.30, 2.66, MAT.uvBlue, false);
 
     // 4. PHÒNG KHỬ KHUẨN & PHẪU THUẬT IMPLANT (X: 4.85 to 10.0, Z: 0.85 to 5.15, P22-P26)
     // Scrub Vestibule "PHÒNG KHỬ KHUẨN" (X: 4.85..5.95, P22, P23)
@@ -2602,34 +3476,44 @@ function buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatin
     }, MAT);
     addStraightGlassWall(floor2Group, 5.95, Y2, 0.85, 9.85, Y2 + H2, 0.85, MAT, true);
 
-    // Implant Feature Glass Wall + Vertical Glowing LED Bars + TV (Z = 5.05, P24, P25)
+    // Implant Feature Glass Wall + Vertical Glowing LED Bars + TV + Two-Line Gold Slogan (Z = 5.05, P24, P25)
     addBox(floor2Group, 6.2, Y2, 5.06, 9.8, Y2 + H2, 5.14, MAT.wallCream);
     [6.6, 6.85, 8.95, 9.2].forEach(lx => addBox(floor2Group, lx - 0.02, Y2 + 0.05, 5.02, lx + 0.02, Y2 + 2.9, 5.04, MAT.coveWarm, false));
-    addBeveledBox(floor2Group, 7.9, Y2 + 1.48, 4.98, 1.38, 0.78, 0.03, 0.02, MAT.marbleBlack, 0.004);
-    addBox(floor2Group, 7.25, Y2 + 1.13, 4.95, 8.55, Y2 + 1.83, 4.97, MAT.screen, false);
-    const impSignMat = MAT.makeSignMat('IMPLANT - CÔNG NGHỆ HÀNG ĐẦU', 'rgba(0,0,0,0)', '#64748b');
-    const impSign = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.35), impSignMat);
-    impSign.position.set(7.9, Y2 + 2.30, 5.0);
+    addBeveledBox(floor2Group, 7.9, Y2 + 1.09, 4.98, 1.38, 0.78, 0.03, 0.02, MAT.marbleBlack, 0.004);
+    addBox(floor2Group, 7.25, Y2 + 1.13, 4.95, 8.55, Y2 + 1.83, 4.97, MAT.tvGlossBlack, false);
+    const impTop = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.28), MAT.makeSignMat('IMPLANT', 'rgba(0,0,0,0)', '#9e7c56'));
+    impTop.position.set(7.9, Y2 + 2.38, 5.0); impTop.rotation.y = Math.PI; floor2Group.add(impTop);
+    const impSignMat = MAT.makeSignMat('GIẢI PHÁP CÔNG NGHỆ HÀNG ĐẦU', 'rgba(0,0,0,0)', '#9e7c56');
+    const impSign = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.34), impSignMat);
+    impSign.position.set(7.9, Y2 + 2.08, 5.0);
     impSign.rotation.y = Math.PI;
     floor2Group.add(impSign);
 
-    // Sculpted Surgical Dental Chair + Stainless Cart + Vanity + Red-Cross Cabinet (P24, P25, P26)
+    // Sculpted Surgical Dental Chair + Stainless Cart + Mobile Tool Drawer + Dual Red-Cross Cabinet (P24, P25, P26)
     buildSculptedDentalUnit(floor2Group, 7.95, Y2, 2.95, -Math.PI / 2, MAT);
     // Stainless rolling surgical tray cart
     addCyl(floor2Group, 6.95, Y2, 2.65, 0.02, 0.02, 0.82, MAT.chrome, 8, false);
     addBeveledBox(floor2Group, 6.95, Y2 + 0.82, 2.65, 0.65, 0.04, 0.44, 0.03, MAT.stainlessLead, 0.005);
-    // Vanity + Oval Mirror on X = 9.75 or Z = 5.0? Look at P24: vanity is on RIGHT wall (X = 6.2 or Z = 0.85? Actually X=6.2 left or Z=1.2 along glass)! Look at P24: along the dividing wall (Z=+1.15) is white vanity + oval mirror!
+    // 6-Drawer Mobile Supply Cabinet with Seam Reveals + Blue Chart mounted cleanly on Back Cream Wall (P24)
+    addBox(floor2Group, 6.25, Y2, 4.35, 6.70, Y2 + 0.85, 4.95, MAT.whiteWood);
+    [0.21, 0.42, 0.63].forEach(dy => addBox(floor2Group, 6.695, Y2 + dy - 0.004, 4.35, 6.706, Y2 + dy + 0.004, 4.95, MAT.seamGroove, false));
+    addBox(floor2Group, 6.695, Y2 + 0.04, 4.646, 6.706, Y2 + 0.84, 4.654, MAT.seamGroove, false);
+    for (let d = 0; d < 4; d++) addBox(floor2Group, 6.70, Y2 + 0.14 + d * 0.18, 4.55, 6.72, Y2 + 0.16 + d * 0.18, 4.75, MAT.gold, false);
+    addBox(floor2Group, 6.12, Y2 + 1.28, 5.03, 6.50, Y2 + 1.86, 5.055, MAT.blueChart, false);
     buildVanityCabinet(floor2Group, 9.55, Y2, 2.15, -Math.PI / 2, 1.55, 'tall-oval', MAT);
     addWhiteCasementWindow(floor2Group, 9.84, Y2 + 0.85, 3.85, 1.65, 1.25, -Math.PI / 2, 2, MAT);
     addWallAC(floor2Group, 9.75, Y2 + 2.55, 3.85, -Math.PI / 2, MAT);
-    // First-aid medical cabinet with Red Crosses (P26)
+    // First-aid medical cabinet with Dual Red Crosses (P26)
     addBeveledBox(floor2Group, 9.76, Y2 + 1.35, 1.15, 0.14, 0.48, 0.56, 0.02, MAT.dentalWhite, 0.005);
-    addBox(floor2Group, 9.67, Y2 + 1.54, 1.12, 9.68, Y2 + 1.66, 1.18, MAT.redBeacon, false);
+    [-0.12, 0.12].forEach(czOff => {
+        addBox(floor2Group, 9.67, Y2 + 1.51, 1.15 + czOff - 0.015, 9.68, Y2 + 1.65, 1.15 + czOff + 0.015, MAT.redBeacon, false);
+        addBox(floor2Group, 9.67, Y2 + 1.565, 1.15 + czOff - 0.07, 9.68, Y2 + 1.595, 1.15 + czOff + 0.07, MAT.redBeacon, false);
+    });
 
     // Utility Wash Alcove right of Stair Landing (X: 8.3..9.85, Z: -0.85..+0.85, P21)
     addStraightGlassWall(floor2Group, 8.2, Y2, -0.85, 8.2, Y2 + H2, 0.85, MAT, true);
-    addBeveledBox(floor2Group, 9.4, Y2 + 0.42, 0.25, 0.60, 0.84, 0.60, 0.04, MAT.dentalWhite, 0.01);
-    addBeveledBox(floor2Group, 9.4, Y2 + 0.42, -0.38, 0.60, 0.84, 0.60, 0.04, MAT.dentalWhite, 0.01);
+    addBeveledBox(floor2Group, 9.4, Y2, 0.25, 0.60, 0.84, 0.60, 0.04, MAT.dentalWhite, 0.01);
+    addBeveledBox(floor2Group, 9.4, Y2, -0.38, 0.60, 0.84, 0.60, 0.04, MAT.dentalWhite, 0.01);
 
     // =========================================================================
     // TRẦN THẠCH CAO GIẬT CẤP & ĐÈN TRẦN TẦNG 2 (CEILINGS & LIGHTS T2)
@@ -2677,17 +3561,41 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1120);
 scene.fog = new THREE.FogExp2(0x0b1120, 0.008);
 
-const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 75);
 camera.position.set(-16.5, 16.5, 18.5);
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) <= 768;
+
+// Resolution Super-Sampling Presets (Overrides 1.0x OS DPR so 1080p monitors still render up to 4K internal!)
+const RES_PRESETS = ['2.5x', '2.0x', '1.5x', '1.0x'];
+let resMode = isMobileDevice ? '1.0x' : '2.0x';
+function getEffectivePixelRatio(mode) {
+    if (mode === '2.5x') return 2.5;
+    if (mode === '2.0x') return 2.0;
+    if (mode === '1.5x') return 1.5;
+    return 1.0;
+}
+function getShadowMapSize(mode) {
+    if (mode === '2.5x' || mode === '2.0x') return 4096;
+    if (mode === '1.5x') return 2048;
+    return 1024;
+}
+
+const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true
+});
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(getEffectivePixelRatio(resMode));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.96;
 
 // Realistic PBR Environment Map (Reflections on Gold, Glass, Chrome, Marble)
 scene.environment = createArchitecturalEnv(renderer);
@@ -2698,56 +3606,41 @@ controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI / 2 + 0.08;
 controls.minDistance = 1.5;
 controls.maxDistance = 55;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.target.set(-1.0, 2.0, 0);
 
 // ----------------------------------------------------------------------------
-// ARCHITECTURAL LIGHTING RIG
+// HIGH-CONTRAST 3-VALUE ARCHITECTURAL LIGHTING RIG (Sharp Form & Shadow Depth)
 // ----------------------------------------------------------------------------
-const ambientLight = new THREE.AmbientLight(0xfff9f0, 0.72);
+const ambientLight = new THREE.AmbientLight(0xfffaf2, 0.16);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0xd8cbb8, 0.55);
+const hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x453b33, 0.28);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.25);
-sunLight.position.set(-22, 32, -18);
+let currentShadowRes = getShadowMapSize(resMode);
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.08);
+sunLight.position.set(-18, 28, -16);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(currentShadowRes, currentShadowRes);
+sunLight.shadow.radius = 2.0;
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 90;
-sunLight.shadow.camera.left = -22;
-sunLight.shadow.camera.right = 22;
-sunLight.shadow.camera.top = 22;
-sunLight.shadow.camera.bottom = -22;
+sunLight.shadow.camera.far = 75;
+sunLight.shadow.camera.left = -14;
+sunLight.shadow.camera.right = 14;
+sunLight.shadow.camera.top = 12;
+sunLight.shadow.camera.bottom = -12;
 sunLight.shadow.bias = -0.0005;
+sunLight.shadow.normalBias = 0.024;
 scene.add(sunLight);
 
-// Interior PointLights for Warm Realistic Illumination
-const roomLights = [];
-function addRoomLight(x, y, z, color = 0xfff5e4, intensity = 0.65, dist = 9) {
-    const l = new THREE.PointLight(color, intensity, dist, 1.5);
-    l.position.set(x, y, z);
-    scene.add(l);
-    roomLights.push({ light: l, baseIntensity: intensity });
-}
-// Floor 1 lights
-addRoomLight(-6.2, 2.8, 2.0, 0xfff3db, 0.85, 11);  // Sảnh lễ tân
-addRoomLight(-6.7, 2.8, -2.5, 0xfff7eb, 0.80, 10); // Sảnh chờ
-addRoomLight(-1.7, 2.7, 3.5, 0xfff5e4, 0.75, 8);   // Phòng tư vấn
-addRoomLight(1.2, 2.7, -3.1, 0xffffff, 0.85, 10);  // Phòng khám T1
-addRoomLight(7.2, 2.7, -3.0, 0xfff4e0, 0.75, 9);   // Phòng họp
-addRoomLight(7.0, 2.7, 3.1, 0xffe8c8, 0.75, 8);    // CT Cone Beam
-// Floor 2 lights
-addRoomLight(-7.5, 6.0, 3.0, 0xffffff, 0.85, 9);   // RHM T2
-addRoomLight(-0.1, 6.0, 3.0, 0xe0f2fe, 0.75, 8);   // Vô trùng
-addRoomLight(7.9, 6.0, 3.0, 0xffffff, 0.90, 9);    // Implant
-addRoomLight(-7.5, 6.0, -3.0, 0xfff2e0, 0.75, 9);  // Thẩm mỹ
-addRoomLight(-2.5, 6.0, -3.0, 0xffe0b8, 0.70, 9);  // Spa
-addRoomLight(2.5, 6.0, -3.0, 0xfff4e0, 0.75, 9);   // Lounge
-addRoomLight(8.0, 6.0, -3.0, 0xffe8cc, 0.65, 8);   // Hậu phẫu
+// Cool opposite sky fill light preserves warm-sun vs cool-shade 3D value separation
+const fillLight = new THREE.DirectionalLight(0xdce8ff, 0.14);
+fillLight.position.set(20, 22, 18);
+scene.add(fillLight);
 
 // ----------------------------------------------------------------------------
-// BUILD SCENES
+// BUILD SCENES & MERGED ARCHITECTURAL EDGE LINEWORK (2 DRAW CALLS TOTAL)
 // ----------------------------------------------------------------------------
 const MAT = initMaterialsAndTextures();
 const floor1Group = new THREE.Group();
@@ -2765,10 +3658,76 @@ floor2Group.add(ceilingGroupT2);
 buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatingFans, MAT);
 buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatingFans, MAT);
 
-// Subtle ground reference grid outside building footprint
-const groundGrid = new THREE.GridHelper(36, 36, 0x1e293b, 0x141d2e);
+function buildFloorEdgeOutlines(sourceGroup, targetGroup, doorPivotSet, skipGroupSet) {
+    sourceGroup.updateMatrixWorld(true);
+    const vTmp = new THREE.Vector3();
+    const chunks = [];
+    let totalFloats = 0;
+    const stack = [sourceGroup];
+    while (stack.length > 0) {
+        const obj = stack.pop();
+        if (skipGroupSet.has(obj) || doorPivotSet.has(obj)) continue;
+        if (obj.isMesh && obj.geometry && obj.material && !Array.isArray(obj.material)) {
+            const m = obj.material;
+            const posAttr = obj.geometry.attributes && obj.geometry.attributes.position;
+            const skipMat = m.transparent || m.opacity < 0.99 || (m.emissiveIntensity && m.emissiveIntensity > 0.12) ||
+                m === MAT.wallCutCap || m === MAT.seamGroove || m === MAT.skyPanel || m === MAT.coveWarm ||
+                m === MAT.downlightLED || m === MAT.leafBright || m === MAT.leafDark ||
+                m === MAT.floorT1 || m === MAT.floorT2 || m === MAT.terracotta || m === MAT.uvPurple || m === MAT.uvBlue ||
+                m === MAT.leatherTan || m === MAT.leatherDark || m === MAT.fabricCream || m === MAT.fabricPastelMint ||
+                m === MAT.fabricTaupe || m === MAT.spaLinen || m === MAT.stripedDuvet;
+            if (!skipMat && posAttr && posAttr.count <= 2400) {
+                const eg = new THREE.EdgesGeometry(obj.geometry, 46);
+                const ePos = eg.attributes.position;
+                if (ePos && ePos.count > 0) {
+                    const arr = new Float32Array(ePos.count * 3);
+                    for (let i = 0; i < ePos.count; i++) {
+                        vTmp.fromBufferAttribute(ePos, i).applyMatrix4(obj.matrixWorld);
+                        arr[i * 3] = vTmp.x;
+                        arr[i * 3 + 1] = vTmp.y;
+                        arr[i * 3 + 2] = vTmp.z;
+                    }
+                    chunks.push(arr);
+                    totalFloats += arr.length;
+                }
+                eg.dispose();
+            }
+        }
+        for (let i = obj.children.length - 1; i >= 0; i--) stack.push(obj.children[i]);
+    }
+    if (totalFloats > 0) {
+        const mergedArr = new Float32Array(totalFloats);
+        let offset = 0;
+        for (let c = 0; c < chunks.length; c++) {
+            mergedArr.set(chunks[c], offset);
+            offset += chunks[c].length;
+        }
+        const mergedGeom = new THREE.BufferGeometry();
+        mergedGeom.setAttribute('position', new THREE.BufferAttribute(mergedArr, 3));
+        const lines = new THREE.LineSegments(mergedGeom, MAT.edgeLineMat);
+        lines.frustumCulled = false;
+        targetGroup.add(lines);
+    }
+}
+
+const edgeGroupT1 = new THREE.Group();
+const edgeGroupT2 = new THREE.Group();
+const doorPivotSet = new Set(interactiveDoors.map(d => d.pivot));
+const edgeSkipSet = new Set([ceilingGroupT1, ceilingGroupT2]);
+buildFloorEdgeOutlines(floor1Group, edgeGroupT1, doorPivotSet, edgeSkipSet);
+buildFloorEdgeOutlines(floor2Group, edgeGroupT2, doorPivotSet, edgeSkipSet);
+let showEdges = true;
+scene.add(edgeGroupT1);
+scene.add(edgeGroupT2);
+
+// Ground grid + Sunlit City Skyline Backdrop visible outside all exterior windows
+const groundGrid = new THREE.GridHelper(48, 48, 0x1e293b, 0x141d2e);
 groundGrid.position.y = -0.22;
 scene.add(groundGrid);
+
+const skyDome = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 34, 36, 1, true), MAT.panoramaCity);
+skyDome.position.y = 11;
+scene.add(skyDome);
 
 // ----------------------------------------------------------------------------
 // ROOM PINS & METADATA
@@ -2828,7 +3787,7 @@ const roomCameraPresets = {
     'consult': { floor: 1, target: [-1.6, 1.3, 3.6], cam: [-3.1, 2.0, 2.2] },
     'meeting': { floor: 1, target: [7.2, 1.2, -3.0], cam: [4.2, 2.2, -1.5] },
     'xray': { floor: 1, target: [7.0, 1.3, 3.8], cam: [5.5, 2.0, 1.7] },
-    'rhm_t2': { floor: 2, target: [-7.5, Y2 + 1.2, 3.2], cam: [-5.5, Y2 + 2.1, 1.4] },
+    'rhm_t2': { floor: 2, target: [-7.6, Y2 + 1.2, 3.2], cam: [-6.8, Y2 + 2.0, 1.25] },
     'steril': { floor: 2, target: [0.0, Y2 + 1.3, 3.4], cam: [-1.4, Y2 + 2.0, 0.2] },
     'implant': { floor: 2, target: [7.9, Y2 + 1.3, 3.0], cam: [6.2, Y2 + 2.1, 1.4] },
     'aesthetic': { floor: 2, target: [-7.5, Y2 + 1.2, -3.0], cam: [-5.4, Y2 + 2.1, -1.2] },
@@ -2844,6 +3803,13 @@ function gotoRoom(key) {
     flyCameraTo(new THREE.Vector3(...p.target), new THREE.Vector3(...p.cam), 700);
     const meta = roomsData.find(r => r.key === key);
     if (meta) showRoomModal(meta);
+    const sidebar = document.querySelector('.nav-sidebar');
+    if (sidebar && window.innerWidth <= 768) sidebar.classList.remove('mobile-open');
+}
+
+function toggleMobileSidebar() {
+    const sidebar = document.querySelector('.nav-sidebar');
+    if (sidebar) sidebar.classList.toggle('mobile-open');
 }
 
 // Raycaster for Door Clicking & Hover Feedback
@@ -2871,7 +3837,8 @@ window.addEventListener('pointerup', (e) => {
 
     const doorHits = raycaster.intersectObjects(interactiveDoors.flatMap(d => d.meshes));
     if (doorHits.length > 0) {
-        const door = doorHits[0].object.userData.doorRef;
+        const doorIdx = doorHits[0].object.userData.doorIdx;
+        const door = interactiveDoors[doorIdx];
         if (door) {
             door.isOpen = !door.isOpen;
             door.targetT = door.isOpen ? 1.0 : 0.0;
@@ -2936,6 +3903,10 @@ function setViewMode(mode) {
         floor1Group.visible = false; floor2Group.visible = true; floor2Group.position.y = 0;
         pinsGroup.children.forEach(p => { if (p.userData) p.visible = showPins && (p.userData.floor === 2); });
     }
+    edgeGroupT1.visible = showEdges && floor1Group.visible;
+    edgeGroupT2.visible = showEdges && floor2Group.visible;
+    edgeGroupT2.position.y = floor2Group.position.y;
+    renderer.shadowMap.needsUpdate = true;
 }
 
 function toggleExploded() {
@@ -2943,11 +3914,13 @@ function toggleExploded() {
     setViewMode('both');
     document.getElementById('btn-explode').classList.toggle('active', isExploded);
     floor2Group.position.y = isExploded ? 4.8 : 0;
+    edgeGroupT2.position.y = floor2Group.position.y;
     pinsGroup.children.forEach(p => {
         if (p.userData && p.userData.floor === 2) {
             p.position.y = p.userData.pos[1] + 0.9 + (isExploded ? 4.8 : 0);
         }
     });
+    renderer.shadowMap.needsUpdate = true;
 }
 
 let allDoorsOpen = false;
@@ -2964,19 +3937,99 @@ function toggleLightingMode() {
     document.getElementById('txt-light').innerText = isNightMode ? 'Ban Đêm (Bật Đèn)' : 'Ban Ngày';
     if (isNightMode) {
         scene.background.setHex(0x030712);
-        ambientLight.intensity = 0.28;
-        hemiLight.intensity = 0.22;
-        sunLight.intensity = 0.25;
-        roomLights.forEach(r => r.light.intensity = r.baseIntensity * 1.45);
+        skyDome.visible = false;
+        ambientLight.intensity = 0.12;
+        hemiLight.intensity = 0.18;
+        sunLight.intensity = 0.18;
+        fillLight.intensity = 0.14;
+        MAT.edgeLineMat.opacity = 0.14;
+        MAT.logoWall.emissiveIntensity = 0.55;
+        MAT.skyPanel.emissiveIntensity = 0.70;
+        MAT.worldMapWall.emissiveIntensity = 0.36;
+        if (bloomPass) bloomPass.strength = 0.26;
         showToast('Ban Đêm: Bật rực rỡ hệ trần LED hắt sáng & logo');
     } else {
         scene.background.setHex(0x0b1120);
-        ambientLight.intensity = 0.72;
-        hemiLight.intensity = 0.55;
-        sunLight.intensity = 1.25;
-        roomLights.forEach(r => r.light.intensity = r.baseIntensity);
-        showToast('Ban Ngày: Ánh sáng mặt trời tự nhiên');
+        skyDome.visible = true;
+        ambientLight.intensity = 0.16;
+        hemiLight.intensity = 0.28;
+        sunLight.intensity = 1.08;
+        fillLight.intensity = 0.14;
+        MAT.edgeLineMat.opacity = 0.18;
+        MAT.logoWall.emissiveIntensity = 0.20;
+        MAT.skyPanel.emissiveIntensity = 0.38;
+        MAT.worldMapWall.emissiveIntensity = 0.14;
+        if (bloomPass) bloomPass.strength = 0.11;
+        showToast('Ban Ngày: Ánh sáng tương phản kiến trúc 3 sắc độ');
     }
+}
+
+let qualityMode = isMobileDevice ? 'smooth' : 'ultra';
+function syncQualityUI() {
+    const btn = document.getElementById('btn-quality');
+    const txt = document.getElementById('txt-quality');
+    if (btn) btn.classList.toggle('active', qualityMode === 'ultra');
+    if (txt) txt.innerText = qualityMode === 'ultra' ? 'Ultra AAA' : 'Mượt 60FPS';
+
+    const btnRes = document.getElementById('btn-res');
+    const txtRes = document.getElementById('txt-res');
+    const resLabels = { '2.5x': '2.5x 4K Max', '2.0x': '2.0x Ultra', '1.5x': '1.5x HD', '1.0x': '1.0x Mượt' };
+    if (btnRes) btnRes.classList.toggle('active', resMode !== '1.0x');
+    if (txtRes) txtRes.innerText = resLabels[resMode] || '2.0x Ultra';
+
+    const btnEdges = document.getElementById('btn-edges');
+    if (btnEdges) btnEdges.classList.toggle('active', showEdges);
+}
+
+function applyRenderQuality() {
+    const px = getEffectivePixelRatio(resMode);
+    const desiredShadow = getShadowMapSize(resMode);
+    if (desiredShadow !== currentShadowRes) {
+        currentShadowRes = desiredShadow;
+        sunLight.shadow.mapSize.set(desiredShadow, desiredShadow);
+        if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+        renderer.shadowMap.needsUpdate = true;
+    }
+    renderer.setPixelRatio(px);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (qualityMode === 'ultra') ensureComposer();
+    if (composer) {
+        composer.setPixelRatio(px);
+        composer.setSize(window.innerWidth, window.innerHeight);
+    }
+    const invW = 1 / (window.innerWidth * px);
+    const invH = 1 / (window.innerHeight * px);
+    if (fxaaPass) fxaaPass.material.uniforms['resolution'].value.set(invW, invH);
+    if (casPass) casPass.material.uniforms['resolution'].value.set(invW, invH);
+    syncQualityUI();
+}
+
+function setResolutionMode(mode) {
+    if (RES_PRESETS.includes(mode)) resMode = mode;
+    applyRenderQuality();
+    showToast('Độ phân giải: ' + resMode + (resMode === '2.5x' ? ' (~4K SSAA + 4096 Shadow + CAS)' : ' + CAS Sharpen'));
+}
+
+function cycleResolution() {
+    const idx = RES_PRESETS.indexOf(resMode);
+    resMode = RES_PRESETS[(idx + 1) % RES_PRESETS.length];
+    applyRenderQuality();
+    const descMap = { '2.5x': '2.5x (~4K Max SSAA)', '2.0x': '2.0x Ultra (2x SSAA)', '1.5x': '1.5x HD', '1.0x': '1.0x Tiết kiệm GPU' };
+    showToast('Độ phân giải nội bộ: ' + descMap[resMode]);
+}
+
+function toggleEdges() {
+    showEdges = !showEdges;
+    edgeGroupT1.visible = showEdges && floor1Group.visible;
+    edgeGroupT2.visible = showEdges && floor2Group.visible;
+    syncQualityUI();
+    showToast(showEdges ? 'Đã BẬT đường viền tách khối kiến trúc' : 'Đã TẮT đường viền kiến trúc');
+}
+
+function toggleQuality() {
+    qualityMode = qualityMode === 'ultra' ? 'smooth' : 'ultra';
+    applyRenderQuality();
+    showToast(qualityMode === 'ultra' ? 'Ultra AAA: SSAO khe cạnh + Bloom + CAS Sharpen' : 'Chế độ Mượt: Giữ độ nét SSAA, tắt SSAO nặng');
 }
 
 let isFanOn = true;
@@ -3009,32 +4062,34 @@ function toggleRotate() {
 }
 
 function takeScreenshot() {
-    renderer.render(scene, camera);
+    renderSceneFrame();
     const a = document.createElement('a');
-    a.download = 'NhaKhoa_Pakse_24_11_HD.png';
+    a.download = 'NhaKhoa_Pakse_24_11_UltraAAA.png';
     a.href = canvas.toDataURL('image/png');
     a.click();
 }
 
 function exportOBJ() {
     const exporter = new THREE.OBJExporter();
-    const expScene = new THREE.Scene();
-    expScene.add(floor1Group.clone());
-    expScene.add(floor2Group.clone());
-    const result = exporter.parse(expScene);
+    const res1 = exporter.parse(floor1Group);
+    const res2 = exporter.parse(floor2Group);
+    const result = "# Nha Khoa Ha Noi - Lao (Pakse 24-11)\n" + res1 + "\n" + res2;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([result], { type: 'text/plain' }));
     a.download = 'NhaKhoa_Pakse_24_11_ChiTiet.obj';
     a.click();
-    showToast('Đang tải file .OBJ chi tiết cao...');
+    showToast('Đã xuất xong file .OBJ chi tiết cao!');
 }
 
 function exportGLTF() {
     const exporter = new THREE.GLTFExporter();
-    const expScene = new THREE.Scene();
-    expScene.add(floor1Group.clone());
-    expScene.add(floor2Group.clone());
-    exporter.parse(expScene, (res) => {
+    const expRoot = new THREE.Group();
+    expRoot.name = 'NhaKhoa_Pakse_24_11';
+    expRoot.add(floor1Group);
+    expRoot.add(floor2Group);
+    exporter.parse(expRoot, (res) => {
+        scene.add(floor1Group);
+        scene.add(floor2Group);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(res)], { type: 'application/json' }));
         a.download = 'NhaKhoa_Pakse_24_11_ChiTiet.gltf';
@@ -3053,22 +4108,110 @@ function showToast(msg) {
 }
 
 // ----------------------------------------------------------------------------
+// AAA POST-PROCESSING PIPELINE (Lazy Init: Auto-Ultra on PC, Light on Mobile)
+// ----------------------------------------------------------------------------
+let composer = null, ssaoPass = null, bloomPass = null, acesGammaPass = null, fxaaPass = null, casPass = null;
+function ensureComposer() {
+    if (composer || typeof THREE.EffectComposer === 'undefined' || typeof THREE.SSAOPass === 'undefined') return;
+    const pxRatio = renderer.getPixelRatio();
+    const rtW = Math.floor(window.innerWidth * pxRatio);
+    const rtH = Math.floor(window.innerHeight * pxRatio);
+    composer = new THREE.EffectComposer(renderer);
+    composer.setPixelRatio(pxRatio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+
+    ssaoPass = new THREE.SSAOPass(scene, camera, rtW, rtH);
+    ssaoPass.kernelRadius = 0.36;
+    ssaoPass.minDistance = 0.00015;
+    ssaoPass.maxDistance = 0.012;
+    // Skip transparent glass, light halos, edge lines & contact decals during depth/normal AO pass
+    ssaoPass.overrideVisibility = function () {
+        const cache = this._visibilityCache;
+        this.scene.traverse(function (object) {
+            cache.set(object, object.visible);
+            if (object.isPoints || object.isLine || object.isLineSegments) {
+                object.visible = false;
+            } else if (object.isMesh && object.material) {
+                const m = Array.isArray(object.material) ? object.material[0] : object.material;
+                if (m && (m.transparent || m.opacity < 0.99 || m === MAT.skyPanel)) {
+                    object.visible = false;
+                }
+            }
+        });
+    };
+    composer.addPass(ssaoPass);
+
+    bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(rtW, rtH), isNightMode ? 0.26 : 0.11, 0.32, 0.96);
+    composer.addPass(bloomPass);
+
+    const ACESSRGBShader = {
+        uniforms: {
+            tDiffuse: { value: null },
+            exposure: { value: renderer.toneMappingExposure }
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tDiffuse;
+            uniform float exposure;
+            varying vec2 vUv;
+            vec3 LinearToSRGB3(vec3 c) {
+                return mix(pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+            }
+            void main() {
+                vec4 tex = texture2D(tDiffuse, vUv);
+                vec3 col = tex.rgb * exposure * 0.64;
+                col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
+                gl_FragColor = vec4(LinearToSRGB3(col), tex.a);
+            }
+        `
+    };
+    acesGammaPass = new THREE.ShaderPass(ACESSRGBShader);
+    composer.addPass(acesGammaPass);
+
+    fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
+    fxaaPass.material.uniforms['resolution'].value.set(1 / rtW, 1 / rtH);
+    composer.addPass(fxaaPass);
+
+    // 5-Tap AMD CAS Adaptive Sharpening ShaderPass: crisp 4K bevels, seams & textures without edge haloing
+    const CASShader = {
+        uniforms: {
+            tDiffuse: { value: null },
+            resolution: { value: new THREE.Vector2(1 / rtW, 1 / rtH) },
+            sharpness: { value: 0.58 }
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tDiffuse;
+            uniform vec2 resolution;
+            uniform float sharpness;
+            varying vec2 vUv;
+            void main() {
+                vec3 c = texture2D(tDiffuse, vUv).rgb;
+                vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, resolution.y)).rgb;
+                vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, resolution.y)).rgb;
+                vec3 e = texture2D(tDiffuse, vUv + vec2(resolution.x, 0.0)).rgb;
+                vec3 w = texture2D(tDiffuse, vUv - vec2(resolution.x, 0.0)).rgb;
+                vec3 avg = 0.25 * (n + s + e + w);
+                float lMax = max(max(dot(c, vec3(0.299, 0.587, 0.114)), dot(n, vec3(0.299, 0.587, 0.114))),
+                                 max(dot(s, vec3(0.299, 0.587, 0.114)), max(dot(e, vec3(0.299, 0.587, 0.114)), dot(w, vec3(0.299, 0.587, 0.114)))));
+                float lMin = min(min(dot(c, vec3(0.299, 0.587, 0.114)), dot(n, vec3(0.299, 0.587, 0.114))),
+                                 min(dot(s, vec3(0.299, 0.587, 0.114)), min(dot(e, vec3(0.299, 0.587, 0.114)), dot(w, vec3(0.299, 0.587, 0.114)))));
+                float edgeMask = 1.0 - smoothstep(0.06, 0.34, lMax - lMin);
+                vec3 sharp = clamp(c + (c - avg) * sharpness * (0.45 + 0.55 * edgeMask), 0.0, 1.0);
+                gl_FragColor = vec4(sharp, 1.0);
+            }
+        `
+    };
+    casPass = new THREE.ShaderPass(CASShader);
+    composer.addPass(casPass);
+}
+applyRenderQuality();
+
+// ----------------------------------------------------------------------------
 // MAIN RENDER LOOP (60FPS DOOR INTERPOLATION, SMART CEILING, CAMERA FLIGHT)
 // ----------------------------------------------------------------------------
-function animate() {
-    requestAnimationFrame(animate);
-
-    // Smooth camera fly-to easing
-    if (camAnim) {
-        const p = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
-        const ease = 1 - Math.pow(1 - p, 3);
-        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
-        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
-        if (p >= 1) camAnim = null;
-    }
-
-    controls.update();
-
+window._pauseRenderLoop = false;
+function renderSceneFrame() {
     // Smart Ceiling Auto-Visibility: Hide ceiling from high bird's-eye view, show when inside/low angle!
     if (ceilingMode === 'smart') {
         ceilingGroupT1.visible = (camera.position.y < 3.6 && controls.target.y < 3.2) || (currentView === 'both' && !isExploded && camera.position.y < 3.4);
@@ -3081,7 +4224,11 @@ function animate() {
         ceilingGroupT2.visible = false;
     }
 
+    // Auto-hide 3D room pins when camera is inside a room (prevents pins blocking interior views)
+    pinsGroup.visible = showPins && (camera.position.y > 7.5 || camera.position.distanceTo(controls.target) > 9.0);
+
     // Smooth Door Hinge & Track Animations
+    let anyDoorMoved = false;
     interactiveDoors.forEach(d => {
         if (Math.abs(d.currentT - d.targetT) > 0.001) {
             d.currentT += (d.targetT - d.currentT) * 0.14;
@@ -3090,22 +4237,45 @@ function animate() {
             } else {
                 d.pivot.position.x = d.currentT * d.slideDist;
             }
+            anyDoorMoved = true;
         }
     });
+    if (anyDoorMoved) renderer.shadowMap.needsUpdate = true;
 
     // Fan Rotation
     if (isFanOn) {
         rotatingFans.forEach(f => f.rotation.y += 0.09);
     }
 
-    renderer.render(scene, camera);
+    if (qualityMode === 'ultra' && composer) {
+        composer.render();
+    } else {
+        renderer.render(scene, camera);
+    }
 }
-animate();
+
+function animate() {
+    requestAnimationFrame(animate);
+    if (window._pauseRenderLoop) return;
+
+    // Smooth camera fly-to easing
+    if (camAnim) {
+        const p = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = 1 - Math.pow(1 - p, 3);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (p >= 1) camAnim = null;
+    }
+
+    controls.update();
+    renderSceneFrame();
+}
+requestAnimationFrame(animate);
 
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    applyRenderQuality();
 });
 
     </script>

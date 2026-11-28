@@ -4,6 +4,35 @@ Nhật ký ghi lại toàn bộ hoạt động kiểm tra, rà soát bảo mật
 
 ---
 
+## 📅 Phiên Sao Lưu: 2026-11-28 09:05:00 (GMT+7)
+
+- **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)
+- **Tài khoản xác thực**: `NikolaTesla59` (Quân)
+- **Phương thức xác thực**: GitHub Personal Access Token (PAT) cấu hình qua biến môi trường (`$env:GITHUB_TOKEN` / `gh` credential helper)
+- **Trạng thái**: ✅ Hoàn thành đồng bộ an toàn (Success)
+- **Hành động**: Tự động rà soát toàn bộ thư mục dự án & nghiên cứu từ sau phiên 26/11/2026, kiểm toán bảo mật 0 bí mật lộ lọt, loại trừ tệp vượt ngưỡng 100 MB, commit và đồng bộ an toàn lên nhánh `main`
+
+### 📊 Thống Kê Dữ Liệu Đồng Bộ
+
+| Phân Loại | Tên Thư Mục / Chủ Đề | Số Tệp | Dung Lượng | Trạng Thái / Thay Đổi Chi Tiết |
+| :--- | :--- | :---: | :---: | :--- |
+| **Nghiên Cứu (CẬP NHẬT)** | `Nghien_Cuu/Du_An_Nha_Khoa_Pakse` | 157 | 65.34 MB | **NÂNG CẤP RENDER 4K SSAA/SSAO/BLOOM & BỔ SUNG GLTF (+13 tệp, cập nhật 10 tệp)**: Cập nhật 8 module `Thiet_Ke_3D_HaNoi_Lao_24_11/model_v3/*`, bổ sung script kiểm định render `verify_v3.py`, cập nhật trình xem WebGL ngoại tuyến `06_MO_HINH_3D_24_11/index.html` và `06_Xem_Mo_Hinh_3D_Truc_Tiep.html` (4K 2.5x SSAA, AMD CAS sharpen, cửa kính T2), bổ sung 10 thư viện shader hậu kỳ trong `06_MO_HINH_3D_24_11/libs/` (`EffectComposer`, `SSAOPass`, `UnrealBloomPass`, `FXAAShader`, v.v.), tệp mô hình `nha_khoa_pakse_24_11.gltf` (25.49 MB) và `LINK_XEM_3D_ONLINE.txt` (`https://nikolatesla59.github.io/pakse-dental-3d/`) |
+| **Dự Án (CẬP NHẬT)** | `Du_An/Vietstock_Screener` | 15 | 1.27 MB | **CẬP NHẬT BỘ LỌC CỔ PHIẾU & BỔ SUNG BỘ LỌC CHỨNG QUYỀN PRO (+2 tệp, cập nhật 1 tệp)**: Cập nhật `Bo_Loc_Co_Phieu_Vietstock_Khung_Tieu_Chi_PRO.xlsx` (227.83 KB, 626 mã đánh giá & 326 mã chọn lọc); Bổ sung công cụ sàng lọc chứng quyền `cw_screener.py` (38.81 KB) và bảng kết quả `Bo_Loc_Chung_Quyen_PRO.xlsx` (146.14 KB: 498 mã CW HOSE, 34 mã trung hạn an toàn, 46 mã lướt sóng đòn bẩy) |
+| **Dự Án** | `Du_An/*` (11 module khác) | 143 | 1.11 MB | **KHÔNG CÓ THAY ĐỔI MỚI**: `Agent_Flow`, `System_Maintenance`, `Local_AI_Node_Snapdragon`, `Unified_AI_Command_Center`, `Quant_Finance_Framework`, `Pakse_Dental_Framework`, `PDF_to_YouTube_Studio`, `NhaKhoa_LaoViet_Pakse`, `Video_AI_Tools`, `Doc2Slide_App`, `LLM_Orchestrator` giữ nguyên trạng thái đã kiểm toán |
+| **Nghiên Cứu** | `Nghien_Cuu/*` (10 phân hệ khác) | 161 | 24.90 MB | **KHÔNG CÓ THAY ĐỔI MỚI**: 10 phân hệ nghiên cứu còn lại giữ nguyên trạng thái đã kiểm toán từ các phiên trước |
+| **Hệ Thống** | `README.md`, `NHAT_KY_SAO_LUU.md`, `.gitignore` | 3 | 0.10 MB | Cập nhật mô tả bộ lọc Chứng quyền & gói 3D Pakse 4K trong `README.md`, ghi nhận nhật ký kiểm toán an toàn phiên ngày 28/11/2026 |
+| **TỔNG CỘNG** | **23 Module & Thư Mục** | **479 tệp** | **~92.73 MB** | **Kiểm toán sạch 100%, 0 bí mật lộ lọt, đáp ứng chuẩn bảo mật Git & GitHub** |
+
+### 🔒 Kiểm Soát An Toàn & Bảo Mật (Safety & Sanitization Audit)
+1. **Bảo mật Bí mật, Mật khẩu & Token (Sanitization Audit)**:
+   - Đã quét tự động toàn bộ 479 tệp trong kho lưu trữ: 0 khóa API cứng, 0 token nhạy cảm (`ghp_`, `github_pat_`, `sk-`, `AIzaSy`), 0 private key, 0 tệp `.env` thực tế.
+   - Token GitHub khi đẩy dữ liệu được cô lập hoàn toàn qua tiến trình xác thực biến môi trường (`$env:GITHUB_TOKEN` / `gh auth git-credential`), tuyệt đối không lưu cứng vào `.git/config`, mã nguồn hay hiển thị trong nhật ký.
+2. **Loại trừ rác & Kiểm soát ngưỡng 100 MB GitHub**:
+   - Loại trừ tệp `06_MO_HINH_3D_24_11/nha_khoa_pakse_24_11.obj` phiên bản mới (160.66 MB — vượt giới hạn cứng 100 MB của GitHub; dữ liệu 3D mới được lưu trữ qua bản `nha_khoa_pakse_24_11.gltf` dung lượng 25.49 MB), cùng các tệp PDF gốc vượt 100 MB (`hstk 3D nk HA NOI LAO 18-11.pdf`, `24-11.pdf`), `venv/`, `__pycache__/`, `node_modules/` và file tạm MS Office `~$*`.
+   - Dung lượng toàn bộ kho lưu trữ **~92.73 MB** (479 tệp), tệp lớn nhất **25.49 MB** (`nha_khoa_pakse_24_11.gltf`), hoàn toàn đáp ứng ngưỡng cho phép của GitHub (<100 MB).
+
+---
+
 ## 📅 Phiên Sao Lưu: 2026-11-26 18:04:00 (GMT+7)
 
 - **Kho lưu trữ đích**: [`NikolaTesla59/Quan`](https://github.com/NikolaTesla59/Quan)

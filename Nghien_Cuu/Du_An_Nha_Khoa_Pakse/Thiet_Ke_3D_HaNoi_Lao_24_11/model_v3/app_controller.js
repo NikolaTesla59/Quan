@@ -9,17 +9,41 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b1120);
 scene.fog = new THREE.FogExp2(0x0b1120, 0.008);
 
-const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 300);
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.25, 75);
 camera.position.set(-16.5, 16.5, 18.5);
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) <= 768;
+
+// Resolution Super-Sampling Presets (Overrides 1.0x OS DPR so 1080p monitors still render up to 4K internal!)
+const RES_PRESETS = ['2.5x', '2.0x', '1.5x', '1.0x'];
+let resMode = isMobileDevice ? '1.0x' : '2.0x';
+function getEffectivePixelRatio(mode) {
+    if (mode === '2.5x') return 2.5;
+    if (mode === '2.0x') return 2.0;
+    if (mode === '1.5x') return 1.5;
+    return 1.0;
+}
+function getShadowMapSize(mode) {
+    if (mode === '2.5x' || mode === '2.0x') return 4096;
+    if (mode === '1.5x') return 2048;
+    return 1024;
+}
+
+const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance',
+    preserveDrawingBuffer: true
+});
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(getEffectivePixelRatio(resMode));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 0.96;
 
 // Realistic PBR Environment Map (Reflections on Gold, Glass, Chrome, Marble)
 scene.environment = createArchitecturalEnv(renderer);
@@ -30,43 +54,41 @@ controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI / 2 + 0.08;
 controls.minDistance = 1.5;
 controls.maxDistance = 55;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.target.set(-1.0, 2.0, 0);
 
 // ----------------------------------------------------------------------------
-// ARCHITECTURAL LIGHTING RIG
+// HIGH-CONTRAST 3-VALUE ARCHITECTURAL LIGHTING RIG (Sharp Form & Shadow Depth)
 // ----------------------------------------------------------------------------
-const ambientLight = new THREE.AmbientLight(0xfff9f0, 0.72);
+const ambientLight = new THREE.AmbientLight(0xfffaf2, 0.16);
 scene.add(ambientLight);
 
-const hemiLight = new THREE.HemisphereLight(0xeef6ff, 0xd8cbb8, 0.55);
+const hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x453b33, 0.28);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.25);
-sunLight.position.set(-22, 32, -18);
+let currentShadowRes = getShadowMapSize(resMode);
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.08);
+sunLight.position.set(-18, 28, -16);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.mapSize.set(currentShadowRes, currentShadowRes);
+sunLight.shadow.radius = 2.0;
 sunLight.shadow.camera.near = 1;
-sunLight.shadow.camera.far = 90;
-sunLight.shadow.camera.left = -22;
-sunLight.shadow.camera.right = 22;
-sunLight.shadow.camera.top = 22;
-sunLight.shadow.camera.bottom = -22;
+sunLight.shadow.camera.far = 75;
+sunLight.shadow.camera.left = -14;
+sunLight.shadow.camera.right = 14;
+sunLight.shadow.camera.top = 12;
+sunLight.shadow.camera.bottom = -12;
 sunLight.shadow.bias = -0.0005;
+sunLight.shadow.normalBias = 0.024;
 scene.add(sunLight);
 
-// 2 Strategic Interior PointLights (Keeps shader fast 60FPS while illuminating both floors)
-const roomLights = [];
-function addRoomLight(x, y, z, color = 0xfff5e4, intensity = 0.85, dist = 22) {
-    const l = new THREE.PointLight(color, intensity, dist, 1.2);
-    l.position.set(x, y, z);
-    scene.add(l);
-    roomLights.push({ light: l, baseIntensity: intensity });
-}
-addRoomLight(-2.0, 2.7, 0.0, 0xfff6e8, 0.75, 22);  // Floor 1 warm interior fill
-addRoomLight(-1.0, 6.0, 0.0, 0xfff8ef, 0.75, 22);  // Floor 2 warm interior fill
+// Cool opposite sky fill light preserves warm-sun vs cool-shade 3D value separation
+const fillLight = new THREE.DirectionalLight(0xdce8ff, 0.14);
+fillLight.position.set(20, 22, 18);
+scene.add(fillLight);
 
 // ----------------------------------------------------------------------------
-// BUILD SCENES
+// BUILD SCENES & MERGED ARCHITECTURAL EDGE LINEWORK (2 DRAW CALLS TOTAL)
 // ----------------------------------------------------------------------------
 const MAT = initMaterialsAndTextures();
 const floor1Group = new THREE.Group();
@@ -84,10 +106,76 @@ floor2Group.add(ceilingGroupT2);
 buildFloor1Scene(floor1Group, ceilingGroupT1, interactiveDoors, rotatingFans, MAT);
 buildFloor2Scene(floor2Group, ceilingGroupT2, interactiveDoors, rotatingFans, MAT);
 
-// Subtle ground reference grid outside building footprint
-const groundGrid = new THREE.GridHelper(36, 36, 0x1e293b, 0x141d2e);
+function buildFloorEdgeOutlines(sourceGroup, targetGroup, doorPivotSet, skipGroupSet) {
+    sourceGroup.updateMatrixWorld(true);
+    const vTmp = new THREE.Vector3();
+    const chunks = [];
+    let totalFloats = 0;
+    const stack = [sourceGroup];
+    while (stack.length > 0) {
+        const obj = stack.pop();
+        if (skipGroupSet.has(obj) || doorPivotSet.has(obj)) continue;
+        if (obj.isMesh && obj.geometry && obj.material && !Array.isArray(obj.material)) {
+            const m = obj.material;
+            const posAttr = obj.geometry.attributes && obj.geometry.attributes.position;
+            const skipMat = m.transparent || m.opacity < 0.99 || (m.emissiveIntensity && m.emissiveIntensity > 0.12) ||
+                m === MAT.wallCutCap || m === MAT.seamGroove || m === MAT.skyPanel || m === MAT.coveWarm ||
+                m === MAT.downlightLED || m === MAT.leafBright || m === MAT.leafDark ||
+                m === MAT.floorT1 || m === MAT.floorT2 || m === MAT.terracotta || m === MAT.uvPurple || m === MAT.uvBlue ||
+                m === MAT.leatherTan || m === MAT.leatherDark || m === MAT.fabricCream || m === MAT.fabricPastelMint ||
+                m === MAT.fabricTaupe || m === MAT.spaLinen || m === MAT.stripedDuvet;
+            if (!skipMat && posAttr && posAttr.count <= 2400) {
+                const eg = new THREE.EdgesGeometry(obj.geometry, 46);
+                const ePos = eg.attributes.position;
+                if (ePos && ePos.count > 0) {
+                    const arr = new Float32Array(ePos.count * 3);
+                    for (let i = 0; i < ePos.count; i++) {
+                        vTmp.fromBufferAttribute(ePos, i).applyMatrix4(obj.matrixWorld);
+                        arr[i * 3] = vTmp.x;
+                        arr[i * 3 + 1] = vTmp.y;
+                        arr[i * 3 + 2] = vTmp.z;
+                    }
+                    chunks.push(arr);
+                    totalFloats += arr.length;
+                }
+                eg.dispose();
+            }
+        }
+        for (let i = obj.children.length - 1; i >= 0; i--) stack.push(obj.children[i]);
+    }
+    if (totalFloats > 0) {
+        const mergedArr = new Float32Array(totalFloats);
+        let offset = 0;
+        for (let c = 0; c < chunks.length; c++) {
+            mergedArr.set(chunks[c], offset);
+            offset += chunks[c].length;
+        }
+        const mergedGeom = new THREE.BufferGeometry();
+        mergedGeom.setAttribute('position', new THREE.BufferAttribute(mergedArr, 3));
+        const lines = new THREE.LineSegments(mergedGeom, MAT.edgeLineMat);
+        lines.frustumCulled = false;
+        targetGroup.add(lines);
+    }
+}
+
+const edgeGroupT1 = new THREE.Group();
+const edgeGroupT2 = new THREE.Group();
+const doorPivotSet = new Set(interactiveDoors.map(d => d.pivot));
+const edgeSkipSet = new Set([ceilingGroupT1, ceilingGroupT2]);
+buildFloorEdgeOutlines(floor1Group, edgeGroupT1, doorPivotSet, edgeSkipSet);
+buildFloorEdgeOutlines(floor2Group, edgeGroupT2, doorPivotSet, edgeSkipSet);
+let showEdges = true;
+scene.add(edgeGroupT1);
+scene.add(edgeGroupT2);
+
+// Ground grid + Sunlit City Skyline Backdrop visible outside all exterior windows
+const groundGrid = new THREE.GridHelper(48, 48, 0x1e293b, 0x141d2e);
 groundGrid.position.y = -0.22;
 scene.add(groundGrid);
+
+const skyDome = new THREE.Mesh(new THREE.CylinderGeometry(42, 42, 34, 36, 1, true), MAT.panoramaCity);
+skyDome.position.y = 11;
+scene.add(skyDome);
 
 // ----------------------------------------------------------------------------
 // ROOM PINS & METADATA
@@ -147,7 +235,7 @@ const roomCameraPresets = {
     'consult': { floor: 1, target: [-1.6, 1.3, 3.6], cam: [-3.1, 2.0, 2.2] },
     'meeting': { floor: 1, target: [7.2, 1.2, -3.0], cam: [4.2, 2.2, -1.5] },
     'xray': { floor: 1, target: [7.0, 1.3, 3.8], cam: [5.5, 2.0, 1.7] },
-    'rhm_t2': { floor: 2, target: [-7.5, Y2 + 1.2, 3.2], cam: [-5.5, Y2 + 2.1, 1.4] },
+    'rhm_t2': { floor: 2, target: [-7.6, Y2 + 1.2, 3.2], cam: [-6.8, Y2 + 2.0, 1.25] },
     'steril': { floor: 2, target: [0.0, Y2 + 1.3, 3.4], cam: [-1.4, Y2 + 2.0, 0.2] },
     'implant': { floor: 2, target: [7.9, Y2 + 1.3, 3.0], cam: [6.2, Y2 + 2.1, 1.4] },
     'aesthetic': { floor: 2, target: [-7.5, Y2 + 1.2, -3.0], cam: [-5.4, Y2 + 2.1, -1.2] },
@@ -163,6 +251,13 @@ function gotoRoom(key) {
     flyCameraTo(new THREE.Vector3(...p.target), new THREE.Vector3(...p.cam), 700);
     const meta = roomsData.find(r => r.key === key);
     if (meta) showRoomModal(meta);
+    const sidebar = document.querySelector('.nav-sidebar');
+    if (sidebar && window.innerWidth <= 768) sidebar.classList.remove('mobile-open');
+}
+
+function toggleMobileSidebar() {
+    const sidebar = document.querySelector('.nav-sidebar');
+    if (sidebar) sidebar.classList.toggle('mobile-open');
 }
 
 // Raycaster for Door Clicking & Hover Feedback
@@ -190,7 +285,8 @@ window.addEventListener('pointerup', (e) => {
 
     const doorHits = raycaster.intersectObjects(interactiveDoors.flatMap(d => d.meshes));
     if (doorHits.length > 0) {
-        const door = doorHits[0].object.userData.doorRef;
+        const doorIdx = doorHits[0].object.userData.doorIdx;
+        const door = interactiveDoors[doorIdx];
         if (door) {
             door.isOpen = !door.isOpen;
             door.targetT = door.isOpen ? 1.0 : 0.0;
@@ -255,6 +351,10 @@ function setViewMode(mode) {
         floor1Group.visible = false; floor2Group.visible = true; floor2Group.position.y = 0;
         pinsGroup.children.forEach(p => { if (p.userData) p.visible = showPins && (p.userData.floor === 2); });
     }
+    edgeGroupT1.visible = showEdges && floor1Group.visible;
+    edgeGroupT2.visible = showEdges && floor2Group.visible;
+    edgeGroupT2.position.y = floor2Group.position.y;
+    renderer.shadowMap.needsUpdate = true;
 }
 
 function toggleExploded() {
@@ -262,11 +362,13 @@ function toggleExploded() {
     setViewMode('both');
     document.getElementById('btn-explode').classList.toggle('active', isExploded);
     floor2Group.position.y = isExploded ? 4.8 : 0;
+    edgeGroupT2.position.y = floor2Group.position.y;
     pinsGroup.children.forEach(p => {
         if (p.userData && p.userData.floor === 2) {
             p.position.y = p.userData.pos[1] + 0.9 + (isExploded ? 4.8 : 0);
         }
     });
+    renderer.shadowMap.needsUpdate = true;
 }
 
 let allDoorsOpen = false;
@@ -283,19 +385,99 @@ function toggleLightingMode() {
     document.getElementById('txt-light').innerText = isNightMode ? 'Ban Đêm (Bật Đèn)' : 'Ban Ngày';
     if (isNightMode) {
         scene.background.setHex(0x030712);
-        ambientLight.intensity = 0.28;
-        hemiLight.intensity = 0.22;
-        sunLight.intensity = 0.25;
-        roomLights.forEach(r => r.light.intensity = r.baseIntensity * 1.45);
+        skyDome.visible = false;
+        ambientLight.intensity = 0.12;
+        hemiLight.intensity = 0.18;
+        sunLight.intensity = 0.18;
+        fillLight.intensity = 0.14;
+        MAT.edgeLineMat.opacity = 0.14;
+        MAT.logoWall.emissiveIntensity = 0.55;
+        MAT.skyPanel.emissiveIntensity = 0.70;
+        MAT.worldMapWall.emissiveIntensity = 0.36;
+        if (bloomPass) bloomPass.strength = 0.26;
         showToast('Ban Đêm: Bật rực rỡ hệ trần LED hắt sáng & logo');
     } else {
         scene.background.setHex(0x0b1120);
-        ambientLight.intensity = 0.72;
-        hemiLight.intensity = 0.55;
-        sunLight.intensity = 1.25;
-        roomLights.forEach(r => r.light.intensity = r.baseIntensity);
-        showToast('Ban Ngày: Ánh sáng mặt trời tự nhiên');
+        skyDome.visible = true;
+        ambientLight.intensity = 0.16;
+        hemiLight.intensity = 0.28;
+        sunLight.intensity = 1.08;
+        fillLight.intensity = 0.14;
+        MAT.edgeLineMat.opacity = 0.18;
+        MAT.logoWall.emissiveIntensity = 0.20;
+        MAT.skyPanel.emissiveIntensity = 0.38;
+        MAT.worldMapWall.emissiveIntensity = 0.14;
+        if (bloomPass) bloomPass.strength = 0.11;
+        showToast('Ban Ngày: Ánh sáng tương phản kiến trúc 3 sắc độ');
     }
+}
+
+let qualityMode = isMobileDevice ? 'smooth' : 'ultra';
+function syncQualityUI() {
+    const btn = document.getElementById('btn-quality');
+    const txt = document.getElementById('txt-quality');
+    if (btn) btn.classList.toggle('active', qualityMode === 'ultra');
+    if (txt) txt.innerText = qualityMode === 'ultra' ? 'Ultra AAA' : 'Mượt 60FPS';
+
+    const btnRes = document.getElementById('btn-res');
+    const txtRes = document.getElementById('txt-res');
+    const resLabels = { '2.5x': '2.5x 4K Max', '2.0x': '2.0x Ultra', '1.5x': '1.5x HD', '1.0x': '1.0x Mượt' };
+    if (btnRes) btnRes.classList.toggle('active', resMode !== '1.0x');
+    if (txtRes) txtRes.innerText = resLabels[resMode] || '2.0x Ultra';
+
+    const btnEdges = document.getElementById('btn-edges');
+    if (btnEdges) btnEdges.classList.toggle('active', showEdges);
+}
+
+function applyRenderQuality() {
+    const px = getEffectivePixelRatio(resMode);
+    const desiredShadow = getShadowMapSize(resMode);
+    if (desiredShadow !== currentShadowRes) {
+        currentShadowRes = desiredShadow;
+        sunLight.shadow.mapSize.set(desiredShadow, desiredShadow);
+        if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+        renderer.shadowMap.needsUpdate = true;
+    }
+    renderer.setPixelRatio(px);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    if (qualityMode === 'ultra') ensureComposer();
+    if (composer) {
+        composer.setPixelRatio(px);
+        composer.setSize(window.innerWidth, window.innerHeight);
+    }
+    const invW = 1 / (window.innerWidth * px);
+    const invH = 1 / (window.innerHeight * px);
+    if (fxaaPass) fxaaPass.material.uniforms['resolution'].value.set(invW, invH);
+    if (casPass) casPass.material.uniforms['resolution'].value.set(invW, invH);
+    syncQualityUI();
+}
+
+function setResolutionMode(mode) {
+    if (RES_PRESETS.includes(mode)) resMode = mode;
+    applyRenderQuality();
+    showToast('Độ phân giải: ' + resMode + (resMode === '2.5x' ? ' (~4K SSAA + 4096 Shadow + CAS)' : ' + CAS Sharpen'));
+}
+
+function cycleResolution() {
+    const idx = RES_PRESETS.indexOf(resMode);
+    resMode = RES_PRESETS[(idx + 1) % RES_PRESETS.length];
+    applyRenderQuality();
+    const descMap = { '2.5x': '2.5x (~4K Max SSAA)', '2.0x': '2.0x Ultra (2x SSAA)', '1.5x': '1.5x HD', '1.0x': '1.0x Tiết kiệm GPU' };
+    showToast('Độ phân giải nội bộ: ' + descMap[resMode]);
+}
+
+function toggleEdges() {
+    showEdges = !showEdges;
+    edgeGroupT1.visible = showEdges && floor1Group.visible;
+    edgeGroupT2.visible = showEdges && floor2Group.visible;
+    syncQualityUI();
+    showToast(showEdges ? 'Đã BẬT đường viền tách khối kiến trúc' : 'Đã TẮT đường viền kiến trúc');
+}
+
+function toggleQuality() {
+    qualityMode = qualityMode === 'ultra' ? 'smooth' : 'ultra';
+    applyRenderQuality();
+    showToast(qualityMode === 'ultra' ? 'Ultra AAA: SSAO khe cạnh + Bloom + CAS Sharpen' : 'Chế độ Mượt: Giữ độ nét SSAA, tắt SSAO nặng');
 }
 
 let isFanOn = true;
@@ -328,32 +510,34 @@ function toggleRotate() {
 }
 
 function takeScreenshot() {
-    renderer.render(scene, camera);
+    renderSceneFrame();
     const a = document.createElement('a');
-    a.download = 'NhaKhoa_Pakse_24_11_HD.png';
+    a.download = 'NhaKhoa_Pakse_24_11_UltraAAA.png';
     a.href = canvas.toDataURL('image/png');
     a.click();
 }
 
 function exportOBJ() {
     const exporter = new THREE.OBJExporter();
-    const expScene = new THREE.Scene();
-    expScene.add(floor1Group.clone());
-    expScene.add(floor2Group.clone());
-    const result = exporter.parse(expScene);
+    const res1 = exporter.parse(floor1Group);
+    const res2 = exporter.parse(floor2Group);
+    const result = "# Nha Khoa Ha Noi - Lao (Pakse 24-11)\n" + res1 + "\n" + res2;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([result], { type: 'text/plain' }));
     a.download = 'NhaKhoa_Pakse_24_11_ChiTiet.obj';
     a.click();
-    showToast('Đang tải file .OBJ chi tiết cao...');
+    showToast('Đã xuất xong file .OBJ chi tiết cao!');
 }
 
 function exportGLTF() {
     const exporter = new THREE.GLTFExporter();
-    const expScene = new THREE.Scene();
-    expScene.add(floor1Group.clone());
-    expScene.add(floor2Group.clone());
-    exporter.parse(expScene, (res) => {
+    const expRoot = new THREE.Group();
+    expRoot.name = 'NhaKhoa_Pakse_24_11';
+    expRoot.add(floor1Group);
+    expRoot.add(floor2Group);
+    exporter.parse(expRoot, (res) => {
+        scene.add(floor1Group);
+        scene.add(floor2Group);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([JSON.stringify(res)], { type: 'application/json' }));
         a.download = 'NhaKhoa_Pakse_24_11_ChiTiet.gltf';
@@ -372,22 +556,110 @@ function showToast(msg) {
 }
 
 // ----------------------------------------------------------------------------
+// AAA POST-PROCESSING PIPELINE (Lazy Init: Auto-Ultra on PC, Light on Mobile)
+// ----------------------------------------------------------------------------
+let composer = null, ssaoPass = null, bloomPass = null, acesGammaPass = null, fxaaPass = null, casPass = null;
+function ensureComposer() {
+    if (composer || typeof THREE.EffectComposer === 'undefined' || typeof THREE.SSAOPass === 'undefined') return;
+    const pxRatio = renderer.getPixelRatio();
+    const rtW = Math.floor(window.innerWidth * pxRatio);
+    const rtH = Math.floor(window.innerHeight * pxRatio);
+    composer = new THREE.EffectComposer(renderer);
+    composer.setPixelRatio(pxRatio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+
+    ssaoPass = new THREE.SSAOPass(scene, camera, rtW, rtH);
+    ssaoPass.kernelRadius = 0.36;
+    ssaoPass.minDistance = 0.00015;
+    ssaoPass.maxDistance = 0.012;
+    // Skip transparent glass, light halos, edge lines & contact decals during depth/normal AO pass
+    ssaoPass.overrideVisibility = function () {
+        const cache = this._visibilityCache;
+        this.scene.traverse(function (object) {
+            cache.set(object, object.visible);
+            if (object.isPoints || object.isLine || object.isLineSegments) {
+                object.visible = false;
+            } else if (object.isMesh && object.material) {
+                const m = Array.isArray(object.material) ? object.material[0] : object.material;
+                if (m && (m.transparent || m.opacity < 0.99 || m === MAT.skyPanel)) {
+                    object.visible = false;
+                }
+            }
+        });
+    };
+    composer.addPass(ssaoPass);
+
+    bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(rtW, rtH), isNightMode ? 0.26 : 0.11, 0.32, 0.96);
+    composer.addPass(bloomPass);
+
+    const ACESSRGBShader = {
+        uniforms: {
+            tDiffuse: { value: null },
+            exposure: { value: renderer.toneMappingExposure }
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tDiffuse;
+            uniform float exposure;
+            varying vec2 vUv;
+            vec3 LinearToSRGB3(vec3 c) {
+                return mix(pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308))));
+            }
+            void main() {
+                vec4 tex = texture2D(tDiffuse, vUv);
+                vec3 col = tex.rgb * exposure * 0.64;
+                col = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);
+                gl_FragColor = vec4(LinearToSRGB3(col), tex.a);
+            }
+        `
+    };
+    acesGammaPass = new THREE.ShaderPass(ACESSRGBShader);
+    composer.addPass(acesGammaPass);
+
+    fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
+    fxaaPass.material.uniforms['resolution'].value.set(1 / rtW, 1 / rtH);
+    composer.addPass(fxaaPass);
+
+    // 5-Tap AMD CAS Adaptive Sharpening ShaderPass: crisp 4K bevels, seams & textures without edge haloing
+    const CASShader = {
+        uniforms: {
+            tDiffuse: { value: null },
+            resolution: { value: new THREE.Vector2(1 / rtW, 1 / rtH) },
+            sharpness: { value: 0.58 }
+        },
+        vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `
+            uniform sampler2D tDiffuse;
+            uniform vec2 resolution;
+            uniform float sharpness;
+            varying vec2 vUv;
+            void main() {
+                vec3 c = texture2D(tDiffuse, vUv).rgb;
+                vec3 n = texture2D(tDiffuse, vUv + vec2(0.0, resolution.y)).rgb;
+                vec3 s = texture2D(tDiffuse, vUv - vec2(0.0, resolution.y)).rgb;
+                vec3 e = texture2D(tDiffuse, vUv + vec2(resolution.x, 0.0)).rgb;
+                vec3 w = texture2D(tDiffuse, vUv - vec2(resolution.x, 0.0)).rgb;
+                vec3 avg = 0.25 * (n + s + e + w);
+                float lMax = max(max(dot(c, vec3(0.299, 0.587, 0.114)), dot(n, vec3(0.299, 0.587, 0.114))),
+                                 max(dot(s, vec3(0.299, 0.587, 0.114)), max(dot(e, vec3(0.299, 0.587, 0.114)), dot(w, vec3(0.299, 0.587, 0.114)))));
+                float lMin = min(min(dot(c, vec3(0.299, 0.587, 0.114)), dot(n, vec3(0.299, 0.587, 0.114))),
+                                 min(dot(s, vec3(0.299, 0.587, 0.114)), min(dot(e, vec3(0.299, 0.587, 0.114)), dot(w, vec3(0.299, 0.587, 0.114)))));
+                float edgeMask = 1.0 - smoothstep(0.06, 0.34, lMax - lMin);
+                vec3 sharp = clamp(c + (c - avg) * sharpness * (0.45 + 0.55 * edgeMask), 0.0, 1.0);
+                gl_FragColor = vec4(sharp, 1.0);
+            }
+        `
+    };
+    casPass = new THREE.ShaderPass(CASShader);
+    composer.addPass(casPass);
+}
+applyRenderQuality();
+
+// ----------------------------------------------------------------------------
 // MAIN RENDER LOOP (60FPS DOOR INTERPOLATION, SMART CEILING, CAMERA FLIGHT)
 // ----------------------------------------------------------------------------
-function animate() {
-    requestAnimationFrame(animate);
-
-    // Smooth camera fly-to easing
-    if (camAnim) {
-        const p = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
-        const ease = 1 - Math.pow(1 - p, 3);
-        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
-        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
-        if (p >= 1) camAnim = null;
-    }
-
-    controls.update();
-
+window._pauseRenderLoop = false;
+function renderSceneFrame() {
     // Smart Ceiling Auto-Visibility: Hide ceiling from high bird's-eye view, show when inside/low angle!
     if (ceilingMode === 'smart') {
         ceilingGroupT1.visible = (camera.position.y < 3.6 && controls.target.y < 3.2) || (currentView === 'both' && !isExploded && camera.position.y < 3.4);
@@ -400,7 +672,11 @@ function animate() {
         ceilingGroupT2.visible = false;
     }
 
+    // Auto-hide 3D room pins when camera is inside a room (prevents pins blocking interior views)
+    pinsGroup.visible = showPins && (camera.position.y > 7.5 || camera.position.distanceTo(controls.target) > 9.0);
+
     // Smooth Door Hinge & Track Animations
+    let anyDoorMoved = false;
     interactiveDoors.forEach(d => {
         if (Math.abs(d.currentT - d.targetT) > 0.001) {
             d.currentT += (d.targetT - d.currentT) * 0.14;
@@ -409,20 +685,43 @@ function animate() {
             } else {
                 d.pivot.position.x = d.currentT * d.slideDist;
             }
+            anyDoorMoved = true;
         }
     });
+    if (anyDoorMoved) renderer.shadowMap.needsUpdate = true;
 
     // Fan Rotation
     if (isFanOn) {
         rotatingFans.forEach(f => f.rotation.y += 0.09);
     }
 
-    renderer.render(scene, camera);
+    if (qualityMode === 'ultra' && composer) {
+        composer.render();
+    } else {
+        renderer.render(scene, camera);
+    }
+}
+
+function animate() {
+    requestAnimationFrame(animate);
+    if (window._pauseRenderLoop) return;
+
+    // Smooth camera fly-to easing
+    if (camAnim) {
+        const p = Math.min(1, (performance.now() - camAnim.startTime) / camAnim.duration);
+        const ease = 1 - Math.pow(1 - p, 3);
+        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+        if (p >= 1) camAnim = null;
+    }
+
+    controls.update();
+    renderSceneFrame();
 }
 requestAnimationFrame(animate);
 
 window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    applyRenderQuality();
 });

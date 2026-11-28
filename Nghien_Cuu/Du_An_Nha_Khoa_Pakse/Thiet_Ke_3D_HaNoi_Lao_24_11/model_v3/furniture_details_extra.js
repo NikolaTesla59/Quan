@@ -43,17 +43,21 @@ function buildThanTaiShrine(parent, cx, cy, cz, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
-    // Lower pedestal base
-    addBeveledBox(g, 0, 0.06, 0, 0.56, 0.12, 0.48, 0.03, MAT.whiteWood, 0.008);
-    // Side walls & back
+    // Lower pedestal base (bottom at Y=0)
+    addBeveledBox(g, 0, 0.0, 0, 0.56, 0.12, 0.48, 0.03, MAT.whiteWood, 0.008);
+    // Side walls & caramel back
     addBox(g, -0.26, 0.12, -0.22, -0.21, 0.72, 0.18, MAT.whiteWood);
     addBox(g, 0.21, 0.12, -0.22, 0.26, 0.72, 0.18, MAT.whiteWood);
     addBox(g, -0.26, 0.12, -0.22, 0.26, 0.72, -0.17, MAT.wallPeach);
-    // Roof canopy
-    addBeveledBox(g, 0, 0.74, -0.02, 0.62, 0.08, 0.50, 0.04, MAT.whiteWood, 0.01);
-    // Interior Thần Tài gold figure, red LED, incense burner & cups
-    addCyl(g, 0, 0.14, -0.08, 0.07, 0.09, 0.20, MAT.gold, 12);
-    addCyl(g, 0, 0.34, -0.08, 0.055, 0.055, 0.09, MAT.leatherTan, 12);
+    // Double Roof canopy molding
+    addBeveledBox(g, 0, 0.74, -0.02, 0.62, 0.06, 0.50, 0.04, MAT.whiteWood, 0.01);
+    addBeveledBox(g, 0, 0.80, -0.02, 0.52, 0.04, 0.42, 0.03, MAT.gold, 0.005);
+    // Twin Figures (Thần Tài + Ông Địa), Gold Incense Bowl, 3 Water Cups & Twin Red Altar Bulbs (P02)
+    [-0.10, 0.10].forEach(fx => {
+        addCyl(g, fx, 0.14, -0.09, 0.055, 0.072, 0.16, MAT.gold, 12);
+        addCyl(g, fx, 0.30, -0.09, 0.044, 0.044, 0.07, MAT.leatherTan, 12);
+    });
+    [-0.18, 0.18].forEach(lx => addCyl(g, lx, 0.12, 0.04, 0.024, 0.028, 0.11, MAT.redBeacon, 10, false));
     addCyl(g, 0, 0.12, 0.08, 0.045, 0.035, 0.05, MAT.gold, 10, false); // Incense bowl
     addBox(g, -0.14, 0.64, -0.15, 0.14, 0.68, -0.13, MAT.redBeacon, false);
     parent.add(g);
@@ -146,7 +150,7 @@ function buildWaveFeatureWall(parent, cx, yBottom, cz, width, height, rotY, MAT)
     goldWave.position.z = 0.082;
     g.add(goldWave);
 
-    // Warm LED cove glowing curve along bottom edge of wave
+    // Warm LED cove glowing curves along BOTH bottom and upper contours of S-wave (P12!)
     const ledCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-hw, 0.44, 0.025),
         new THREE.Vector3(-hw * 0.3, 1.25, 0.025),
@@ -154,12 +158,20 @@ function buildWaveFeatureWall(parent, cx, yBottom, cz, width, height, rotY, MAT)
         new THREE.Vector3(hw * 0.7, 0.80, 0.025),
         new THREE.Vector3(hw, 0.84, 0.025)
     ]);
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(ledCurve, 36, 0.016, 6, false), MAT.coveWarm));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(ledCurve, 36, 0.018, 6, false), MAT.coveWarm));
+    const upperLedCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-hw, 0.96, 0.025),
+        new THREE.Vector3(-hw * 0.28, 1.88, 0.025),
+        new THREE.Vector3(0.12, 2.06, 0.025),
+        new THREE.Vector3(hw * 0.55, 1.48, 0.025),
+        new THREE.Vector3(hw, 1.46, 0.025)
+    ]);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(upperLedCurve, 36, 0.016, 6, false), MAT.coveWarm));
 
-    // Curved Header Text "HERE COME'S THE BEST DENTISTS" (faithful to 24-11 render!)
+    // Curved Header Text "HERE COME'S THE BEST DENTISTS" (Full-width unclipped banner faithful to 24-11 render!)
     const txtMat = MAT.makeSignMat("HERE COME'S THE BEST DENTISTS", 'rgba(0,0,0,0)', '#5c4b37');
-    const txtMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.35), txtMat);
-    txtMesh.position.set(0.15, 2.22, 0.03);
+    const txtMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.48), txtMat);
+    txtMesh.position.set(0.05, 2.26, 0.035);
     g.add(txtMesh);
 
     parent.add(g);
@@ -172,18 +184,27 @@ function buildLitBookcaseCredenza(parent, cx, cy, cz, rotY, width, MAT) {
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
 
-    // Lower closed cabinet (Y: 0 .. 0.82)
+    // Lower closed cabinet (Y: 0 .. 0.82) + Geometric Molded Door Trim Lines (P06, P07)
     addBox(g, -width / 2, 0, -0.22, width / 2, 0.82, 0.22, MAT.whiteWood);
     addBox(g, -width / 2 - 0.01, 0.82, -0.23, width / 2 + 0.01, 0.86, 0.23, MAT.marbleWhite);
-    // Back accent board (sage/cream)
+    for (let d = 0; d < 4; d++) {
+        const dx = -width / 2 + (d + 0.5) * (width / 4);
+        addBox(g, dx - 0.02, 0.40, 0.222, dx + 0.02, 0.44, 0.232, MAT.gold, false);
+    }
+    // Back accent board (warm cream)
     addBox(g, -width / 2, 0.86, -0.20, width / 2, 2.72, -0.17, MAT.wallCream);
-    // 4 Open illuminated shelves (Y: 1.25, 1.70, 2.15, 2.60)
-    [1.25, 1.70, 2.15, 2.60].forEach(sy => {
+    // 4 Open illuminated shelves (Y: 1.25, 1.70, 2.15, 2.60) + Ceramic Vases, Gold Plaques & Books (P06, P07)
+    [1.25, 1.70, 2.15, 2.60].forEach((sy, sIdx) => {
         addBeveledBox(g, 0, sy, 0.0, width, 0.04, 0.36, 0.02, MAT.whiteWood, 0.005);
-        addBox(g, -width / 2 + 0.05, sy - 0.01, -0.14, width / 2 - 0.05, sy, -0.10, MAT.coveWarm, false); // LED strip under shelf
+        addBox(g, -width / 2 + 0.05, sy - 0.01, -0.14, width / 2 - 0.05, sy, -0.10, MAT.coveWarm, false);
+        if (sIdx < 3) {
+            const ox = -width * 0.34 + (sIdx * width * 0.28);
+            addCyl(g, ox, sy + 0.04, 0.02, 0.045, 0.065, 0.19, sIdx % 2 === 0 ? MAT.wallArchTan : MAT.gold, 12, false);
+            addBox(g, -ox - 0.12, sy + 0.04, -0.06, -ox + 0.12, sy + 0.25, 0.06, sIdx === 1 ? MAT.fabricCream : MAT.leatherTan, false);
+        }
     });
     // Vertical tan architectural dividers staggered between shelves
-    [-width * 0.25, width * 0.25].forEach((dx, idx) => {
+    [-width * 0.25, width * 0.25].forEach(dx => {
         addBox(g, dx - 0.04, 0.86, -0.14, dx + 0.04, 1.70, 0.14, MAT.wallArchTan);
         addBox(g, -dx - 0.04, 1.70, -0.14, -dx + 0.04, 2.60, 0.14, MAT.wallArchTan);
     });
@@ -192,36 +213,49 @@ function buildLitBookcaseCredenza(parent, cx, cy, cz, rotY, width, MAT) {
     return g;
 }
 
-// 20-Cubby Curved-Corner Shoe / Locker Unit (P17)
+// 20-Cubby Curved-Corner Shoe / Locker Unit with Real Hollow Depth & Checkerboard Backing (P17)
 function buildCubbyLockerUnit(parent, cx, cy, cz, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
     g.rotation.y = rotY;
-    const w = 2.4, h = 2.45;
+    const w = 2.4;
     addBeveledBox(g, 0, 0, 0, w, 0.65, 0.42, 0.06, MAT.wallPeach, 0.01); // Lower doors
-    addBeveledBox(g, 0, 0.65, 0, w, 1.80, 0.38, 0.06, MAT.wallArchTan, 0.01);
+    // Outer open cabinet casing (back board at +Z, thin sides & top at front -Z..+Z, leaving hollow cubbies!)
+    addBox(g, -w / 2, 0.65, 0.14, w / 2, 2.45, 0.19, MAT.wallCream);
+    addBeveledBox(g, 0, 2.41, 0, w, 0.06, 0.40, 0.04, MAT.wallPeach, 0.008);
     // 5x4 open grid slats
     for (let r = 0; r <= 4; r++) {
-        addBox(g, -w / 2 + 0.04, 0.65 + r * 0.44, -0.19, w / 2 - 0.04, 0.68 + r * 0.44, 0.20, MAT.wallPeach);
+        addBox(g, -w / 2 + 0.04, 0.65 + r * 0.44, -0.19, w / 2 - 0.04, 0.68 + r * 0.44, 0.16, MAT.wallPeach);
     }
     for (let c = 0; c <= 5; c++) {
-        addBox(g, -w / 2 + 0.04 + c * ((w - 0.08) / 5), 0.65, -0.19, -w / 2 + 0.07 + c * ((w - 0.08) / 5), 2.43, 0.20, MAT.wallPeach);
+        addBox(g, -w / 2 + 0.04 + c * ((w - 0.08) / 5), 0.65, -0.19, -w / 2 + 0.07 + c * ((w - 0.08) / 5), 2.43, 0.16, MAT.wallPeach);
+    }
+    // Alternating recessed checkerboard back pockets inside hollow cubbies (P17!)
+    const cw = (w - 0.08) / 5;
+    for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 5; col++) {
+            const bx = -w / 2 + 0.05 + (col + 0.5) * cw;
+            const by = 0.68 + row * 0.44;
+            const mat = (row + col) % 2 === 0 ? MAT.wallArchTan : MAT.wallCream;
+            addBox(g, bx - cw * 0.42, by, 0.08, bx + cw * 0.42, by + 0.40, 0.15, mat, false);
+        }
     }
     parent.add(g);
 }
 
-// Scalloped Layered Vertical Wave Wall in Spa (P38)
+// Scalloped Layered Vertical Organ Wave Wall in Spa (P38 - alternating brown, caramel & cream flutes)
 function buildScallopedSpaWall(parent, cx, yBottom, cz, width, height, rotY, MAT) {
     const g = new THREE.Group();
     g.position.set(cx, yBottom, cz);
     g.rotation.y = rotY;
     addBox(g, -width / 2, 0, -0.06, width / 2, height, 0, MAT.flutedCream);
-    const cols = 11;
+    const cols = 12;
     const cw = width / cols;
+    const mats = [MAT.leatherDark, MAT.wallArchTan, MAT.wallPeach, MAT.wallCream];
     for (let i = 0; i < cols; i++) {
         const px = -width / 2 + (i + 0.5) * cw;
-        const dropLen = 0.65 + ((Math.sin(i * 1.1) + 1) * 0.45);
-        addBeveledBox(g, px, height - dropLen / 2, 0.02, cw * 0.88, dropLen, 0.04, cw * 0.42, i % 2 === 0 ? MAT.wallArchTan : MAT.wallPeach, 0.008);
+        const dropLen = 0.72 + ((Math.sin(i * 1.15) + 1) * 0.52);
+        addBeveledBox(g, px, height - dropLen, 0.02, cw * 0.88, dropLen, 0.04, cw * 0.42, mats[i % mats.length], 0.008);
     }
     parent.add(g);
 }

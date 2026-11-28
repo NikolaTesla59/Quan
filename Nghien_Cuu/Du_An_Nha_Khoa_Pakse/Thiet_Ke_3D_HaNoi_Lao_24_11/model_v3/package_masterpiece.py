@@ -26,17 +26,29 @@ def build_html(lib_prefix: str) -> str:
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta property="og:title" content="Mô Hình 3D Nha Khoa Quốc Tế Hà Nội - Lào (Pakse 24-11)">
+    <meta property="og:description" content="Tham quan trực tiếp kiến trúc 3D 2 tầng, 12 khu chức năng và đóng mở 17 cánh cửa tương tác trên PC & Điện thoại.">
     <title>Mô Hình 3D Phục Dựng Chuẩn 24-11: Nha Khoa Quốc Tế Hà Nội - Lào (Pakse)</title>
     <script src="{lib_prefix}three.min.js"></script>
     <script src="{lib_prefix}OrbitControls.js"></script>
     <script src="{lib_prefix}OBJExporter.js"></script>
     <script src="{lib_prefix}GLTFExporter.js"></script>
+    <script src="{lib_prefix}SimplexNoise.js"></script>
+    <script src="{lib_prefix}CopyShader.js"></script>
+    <script src="{lib_prefix}LuminosityHighPassShader.js"></script>
+    <script src="{lib_prefix}FXAAShader.js"></script>
+    <script src="{lib_prefix}SSAOShader.js"></script>
+    <script src="{lib_prefix}EffectComposer.js"></script>
+    <script src="{lib_prefix}RenderPass.js"></script>
+    <script src="{lib_prefix}ShaderPass.js"></script>
+    <script src="{lib_prefix}UnrealBloomPass.js"></script>
+    <script src="{lib_prefix}SSAOPass.js"></script>
     <script src="{lib_prefix}lucide.min.js"></script>
     <style>
         * {{ box-sizing: border-box; margin: 0; padding: 0; }}
         body {{ overflow: hidden; background: #0b1120; color: #f1f5f9; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; user-select: none; }}
-        #canvas3d {{ width: 100vw; height: 100vh; display: block; }}
+        #canvas3d {{ width: 100vw; height: 100vh; display: block; touch-action: none; }}
 
         .glass-panel {{
             background: rgba(15, 23, 42, 0.86);
@@ -136,7 +148,23 @@ def build_html(lib_prefix: str) -> str:
         }}
         .toast.show {{ opacity: 1; transform: translate(-50%, 0); }}
 
-        @media (max-width: 768px) {{ .nav-sidebar {{ display: none; }} }}
+        .mobile-only {{ display: none; }}
+        @media (max-width: 768px) {{
+            .mobile-only {{ display: inline-flex; }}
+            .top-header {{ top: 8px; left: 8px; right: 8px; gap: 6px; }}
+            .brand-card {{ padding: 6px 10px; border-radius: 12px; width: 100%; }}
+            .brand-icon {{ width: 30px; height: 30px; border-radius: 8px; }}
+            .brand-title {{ font-size: 11.5px; line-height: 1.2; }}
+            .brand-sub {{ display: none; }}
+            .toolbar {{ max-width: calc(100vw - 16px); overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; padding: 4px; border-radius: 12px; }}
+            .toolbar::-webkit-scrollbar {{ display: none; }}
+            .btn {{ padding: 6px 9px; font-size: 11px; white-space: nowrap; flex-shrink: 0; }}
+            .nav-sidebar {{ left: 8px; top: 104px; width: 220px; max-height: calc(100vh - 180px); transform: translateX(-250px); transition: transform 0.24s ease; z-index: 28; }}
+            .nav-sidebar.mobile-open {{ transform: translateX(0); }}
+            .bottom-left {{ bottom: 8px; left: 8px; right: 8px; }}
+            .bottom-right {{ display: none; }}
+            .toast {{ bottom: 64px; font-size: 11px; padding: 6px 12px; }}
+        }}
     </style>
 </head>
 <body>
@@ -152,6 +180,7 @@ def build_html(lib_prefix: str) -> str:
             </div>
         </div>
         <div class="glass-panel toolbar">
+            <button onclick="toggleMobileSidebar()" id="btn-mobile-rooms" class="btn btn-sky mobile-only"><i data-lucide="map" style="width:14px;height:14px;"></i> Phòng</button>
             <button onclick="setViewMode('both')" id="btn-both" class="btn active"><i data-lucide="layers" style="width:15px;height:15px;"></i> Toàn Nhà (2 Tầng)</button>
             <button onclick="setViewMode('f1')" id="btn-f1" class="btn"><i data-lucide="store" style="width:15px;height:15px;"></i> Tầng 1</button>
             <button onclick="setViewMode('f2')" id="btn-f2" class="btn"><i data-lucide="sparkles" style="width:15px;height:15px;"></i> Tầng 2</button>
@@ -185,6 +214,9 @@ def build_html(lib_prefix: str) -> str:
         <div class="glass-panel toolbar">
             <button onclick="toggleAllDoors()" id="btn-doors" class="btn active"><i data-lucide="door-open" style="width:15px;height:15px;"></i> <span id="txt-doors">Mở Tất Cả Cửa</span></button>
             <button onclick="toggleLightingMode()" id="btn-light" class="btn btn-amber"><i data-lucide="sun" style="width:15px;height:15px;"></i> <span id="txt-light">Ban Ngày</span></button>
+            <button onclick="cycleResolution()" id="btn-res" class="btn btn-sky active" title="Độ phân giải nội bộ Super-Sampling 1.0x -> 2.5x (~4K) + CAS"><i data-lucide="monitor" style="width:15px;height:15px;"></i> <span id="txt-res">2.0x Ultra</span></button>
+            <button onclick="toggleQuality()" id="btn-quality" class="btn btn-sky active" title="Bật/Tắt Đồ Họa Ultra AAA (SSAO + Bloom + CAS Sharpen)"><i data-lucide="sparkles" style="width:15px;height:15px;"></i> <span id="txt-quality">Ultra AAA</span></button>
+            <button onclick="toggleEdges()" id="btn-edges" class="btn active" title="Bật/Tắt Đường Viền Tách Khối Kiến Trúc"><i data-lucide="edit-3" style="width:15px;height:15px;"></i> <span id="txt-edges">Nét Khối</span></button>
             <div class="divider"></div>
             <button onclick="toggleFan()" id="btn-fan" title="Bật/Tắt Quạt Trần" class="btn btn-icon active"><i data-lucide="fan" style="width:15px;height:15px;"></i></button>
             <button onclick="togglePins()" id="btn-pins" title="Ẩn/Hiện Ghim Phòng" class="btn btn-icon active"><i data-lucide="map-pin" style="width:15px;height:15px;"></i></button>
